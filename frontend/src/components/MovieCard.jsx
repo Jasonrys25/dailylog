@@ -13,10 +13,10 @@ export default function MovieCard({
     <motion.div
       className="movie-card"
       onClick={() => onOpenDetails(movie.id)}
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.92 }}
-      transition={{ duration: 0.28, delay: index * 0.025 }}
+      transition={{ duration: 0.28, delay: index * 0.02 }}
       whileHover={{ y: -6, scale: 1.02 }}
     >
       {movie.poster ? (
@@ -48,6 +48,7 @@ export default function MovieCard({
           </button>
           <button
             type="button"
+            className="watch-btn"
             onClick={(e) => {
               e.stopPropagation();
               onAddWatchlist(movie);

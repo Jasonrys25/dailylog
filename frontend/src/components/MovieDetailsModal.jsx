@@ -53,9 +53,9 @@ export default function MovieDetailsModal({
             selectedMovie && (
               <motion.div
                 className="modal-content"
-                initial={{ opacity: 0, y: 30, scale: 0.96 }}
+                initial={{ opacity: 0, y: 28, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 24, scale: 0.96 }}
+                exit={{ opacity: 0, y: 22, scale: 0.96 }}
                 onClick={(e) => e.stopPropagation()}
               >
                 <button className="modal-close secondary" onClick={onClose}>
@@ -182,7 +182,16 @@ export default function MovieDetailsModal({
                         {movieLogs.map((l) => (
                           <div key={l.id} className="review-card">
                             <div className="review-header">
-                              <strong>{l.user_email || userEmail}</strong>
+                              <div className="review-user">
+                                {l.user_avatar && (
+                                  <img
+                                    src={l.user_avatar}
+                                    alt={l.user_email}
+                                    className="review-avatar"
+                                  />
+                                )}
+                                <strong>{l.user_email || userEmail}</strong>
+                              </div>
                               <span className="review-score">
                                 <Star size={12} className="star-icon" />
                                 {l.rating}/5

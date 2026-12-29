@@ -57,7 +57,7 @@ export default function AuthScreen({ onClose, initialMode = 'login', message = '
     <div className="modal-overlay" onClick={onClose}>
       <motion.div
         className="auth-box"
-        initial={{ opacity: 0, y: 30, scale: 0.96 }}
+        initial={{ opacity: 0, y: 28, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 20, scale: 0.96 }}
         transition={{ duration: 0.3, ease: 'easeOut' }}
@@ -70,7 +70,7 @@ export default function AuthScreen({ onClose, initialMode = 'login', message = '
         )}
 
         <div className="auth-header">
-          <Film size={24} className="accent-icon" />
+          <img src="/logow.png" alt="DailyLog" className="auth-logo" />
           <h1>DailyLog</h1>
         </div>
 
@@ -84,9 +84,9 @@ export default function AuthScreen({ onClose, initialMode = 'login', message = '
           <motion.form
             key={authMode}
             onSubmit={handleAuthSubmit}
-            initial={{ opacity: 0, x: authMode === 'signup' ? 20 : -20 }}
+            initial={{ opacity: 0, x: authMode === 'signup' ? 18 : -18 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: authMode === 'signup' ? -20 : 20 }}
+            exit={{ opacity: 0, x: authMode === 'signup' ? -18 : 18 }}
             transition={{ duration: 0.2 }}
             className="auth-form"
           >

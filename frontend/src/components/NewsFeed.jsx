@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Send } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 
-export default function NewsFeed({ user }) {
+export default function NewsFeed({ user, profile }) {
   const [posts, setPosts] = useState([]);
   const [content, setContent] = useState('');
 
@@ -16,7 +16,7 @@ export default function NewsFeed({ user }) {
       .from('posts')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(25);
+      .limit(30);
     if (!error) setPosts(data || []);
   }
 
@@ -24,9 +24,15 @@ export default function NewsFeed({ user }) {
     e.preventDefault();
     if (!content.trim()) return;
 
+    const displayName =
+      profile?.display_name ||
+      user?.user_metadata?.display_name ||
+      user?.email?.split('@')[0];
+
     const { error } = await supabase.from('posts').insert({
       user_id: user.id,
-      user_email: user.email,
+      user_email: displayName,
+      user_avatar: profile?.avatar_url || null,
       content: content.trim(),
     });
 
@@ -38,7 +44,7 @@ export default function NewsFeed({ user }) {
   }
 
   return (
-    <section className="panel-section" style={{ marginTop: 32 }}>
+    <section className="panel-section">
       <div className="section-header">
         <h2>Movie Feed</h2>
         <span className="count-badge">{posts.length} posts</span>
@@ -69,7 +75,20 @@ export default function NewsFeed({ user }) {
             animate={{ opacity: 1, y: 0 }}
           >
             <div className="post-header">
-              <strong>{post.user_email}</strong>
+              <div className="review-user">
+                {post.user_avatar ? (
+                  <img
+                    src={post.user_avatar}
+                    alt={post.user_email}
+                    className="review-avatar"
+                  />
+                ) : (
+                  <div className="review-avatar-fallback">
+                    {post.user_email?.[0]?.toUpperCase() || 'U'}
+                  </div>
+                )}
+                <strong>{post.user_email || 'User'}</strong>
+              </div>
               <span>{new Date(post.created_at).toLocaleString()}</span>
             </div>
             <p className="post-content">{post.content}</p>

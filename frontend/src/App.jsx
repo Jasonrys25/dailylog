@@ -6,6 +6,8 @@ import {
   Bookmark,
   BookOpen,
   MessageSquare,
+  Users,
+  MessageCircle,
   Pencil,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
@@ -17,18 +19,21 @@ import MovieDetailsModal from './components/MovieDetailsModal';
 import DiarySection from './components/DiarySection';
 import WatchlistSection from './components/WatchlistSection';
 import NewsFeed from './components/NewsFeed';
+import SocialSection from './components/SocialSection';
 import ProfileModal from './components/ProfileModal';
 import './App.css';
 
 function App() {
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState('signup');
   const [authMessage, setAuthMessage] = useState('');
 
-  const [activeTab, setActiveTab] = useState('films'); // films | diary | feed
+  const [activeTab, setActiveTab] = useState('films');
+  const [activeChatId, setActiveChatId] = useState(null);
 
   const [query, setQuery] = useState('');
   const [movies, setMovies] = useState([]);
@@ -42,6 +47,9 @@ function App() {
   const [logs, setLogs] = useState([]);
   const [watchlist, setWatchlist] = useState([]);
   const [likes, setLikes] = useState([]);
+  const [profiles, setProfiles] = useState([]);
+  const [follows, setFollows] = useState([]);
+  const [messages, setMessages] = useState([]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -61,13 +69,21 @@ function App() {
 
   useEffect(() => {
     if (user) {
+      ensureAndFetchProfile(user);
       fetchDiary();
       fetchWatchlist();
       fetchLikes();
+      fetchProfiles();
+      fetchFollows();
+      fetchMessages();
     } else {
+      setProfile(null);
       setLogs([]);
       setWatchlist([]);
       setLikes([]);
+      setProfiles([]);
+      setFollows([]);
+      setMessages([]);
     }
   }, [user]);
 
@@ -81,20 +97,74 @@ function App() {
     await supabase.auth.signOut();
   }
 
-  async function updateProfile({ displayName, username }) {
-    const { data, error } = await supabase.auth.updateUser({
-      data: {
-        display_name: displayName,
-        username,
-      },
-    });
+  async function ensureAndFetchProfile(authUser) {
+    const { data: existing } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (existing) {
+      setProfile(existing);
+    } else {
+      const defaultName =
+        authUser.user_metadata?.display_name ||
+        authUser.email?.split('@')[0] ||
+        'User';
+      const defaultUsername =
+        authUser.user_metadata?.username || authUser.email?.split('@')[0] || 'user';
+
+      const newProfile = {
+        id: authUser.id,
+        email: authUser.email,
+        display_name: defaultName,
+        username: defaultUsername,
+        avatar_url: authUser.user_metadata?.avatar_url || null,
+        bio: '',
+      };
+
+      const { data: inserted } = await supabase
+        .from('profiles')
+        .upsert(newProfile)
+        .select()
+        .single();
+
+      setProfile(inserted || newProfile);
+    }
+  }
+
+  async function updateProfile({ displayName, username, avatarUrl, bio }) {
+    const updates = {
+      display_name: displayName,
+      username,
+      avatar_url: avatarUrl || null,
+      bio: bio || '',
+    };
+
+    const { error } = await supabase
+      .from('profiles')
+      .upsert({
+        id: user.id,
+        email: user.email,
+        ...updates,
+      });
 
     if (error) {
       alert(error.message);
-    } else if (data.user) {
-      setUser(data.user);
-      alert('Profile updated!');
+      return;
     }
+
+    await supabase.auth.updateUser({
+      data: {
+        display_name: displayName,
+        username,
+        avatar_url: avatarUrl || null,
+      },
+    });
+
+    setProfile((prev) => ({ ...prev, ...updates }));
+    fetchProfiles();
+    alert('Profile updated!');
   }
 
   async function fetchPopularMovies() {
@@ -190,6 +260,63 @@ function App() {
     if (!error) setLikes(data || []);
   }
 
+  async function fetchProfiles() {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error) setProfiles(data || []);
+  }
+
+  async function fetchFollows() {
+    const { data, error } = await supabase
+      .from('follows')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error) setFollows(data || []);
+  }
+
+  async function fetchMessages() {
+    const { data, error } = await supabase
+      .from('messages')
+      .select('*')
+      .order('created_at', { ascending: true });
+    if (!error) setMessages(data || []);
+  }
+
+  async function toggleFollow(targetUserId) {
+    if (!user) return;
+    const existing = follows.find(
+      (f) => f.follower_id === user.id && f.following_id === targetUserId
+    );
+
+    if (existing) {
+      const { error } = await supabase
+        .from('follows')
+        .delete()
+        .eq('id', existing.id);
+      if (error) alert(error.message);
+    } else {
+      const { error } = await supabase.from('follows').insert({
+        follower_id: user.id,
+        following_id: targetUserId,
+      });
+      if (error) alert(error.message);
+    }
+    fetchFollows();
+  }
+
+  async function sendMessage(receiverId, content) {
+    if (!user) return;
+    const { error } = await supabase.from('messages').insert({
+      sender_id: user.id,
+      receiver_id: receiverId,
+      content,
+    });
+    if (error) alert(error.message);
+    else fetchMessages();
+  }
+
   async function toggleLike(movie) {
     if (!user) return promptAuth('signup', 'Sign in to like movies.');
     const existing = likes.find(
@@ -233,12 +360,15 @@ function App() {
       return alert('Please enter a rating between 0 and 5.');
     }
 
+    const displayName =
+      profile?.display_name ||
+      user?.user_metadata?.display_name ||
+      user.email;
+
     const { error } = await supabase.from('logs').insert({
       user_id: user.id,
-      user_email:
-        user?.user_metadata?.display_name ||
-        user?.user_metadata?.username ||
-        user.email,
+      user_email: displayName,
+      user_avatar: profile?.avatar_url || null,
       tmdb_movie_id: movie.id,
       title: movie.title,
       poster_path: movie.poster,
@@ -265,20 +395,37 @@ function App() {
   function handleWatchlistClick() {
     if (!user) return promptAuth('login', 'Sign in to view your Watchlist.');
     setActiveTab('diary');
-    document.getElementById('watchlist-sidebar')?.scrollIntoView({ behavior: 'smooth' });
+    document
+      .getElementById('watchlist-sidebar')
+      ?.scrollIntoView({ behavior: 'smooth' });
   }
 
   const displayName =
+    profile?.display_name ||
     user?.user_metadata?.display_name ||
-    user?.user_metadata?.username ||
     user?.email?.split('@')[0] ||
     'User';
 
   const username =
-    user?.user_metadata?.username || user?.email?.split('@')[0] || 'user';
+    profile?.username || user?.user_metadata?.username || user?.email?.split('@')[0] || 'user';
 
   const myLogs = user ? logs.filter((l) => l.user_id === user.id) : [];
-  const myLikesCount = user ? likes.filter((l) => l.user_id === user.id).length : 0;
+  const myLikesCount = user
+    ? likes.filter((l) => l.user_id === user.id).length
+    : 0;
+  const followersCount = user
+    ? follows.filter((f) => f.following_id === user.id).length
+    : 0;
+  const followingCount = user
+    ? follows.filter((f) => f.follower_id === user.id).length
+    : 0;
+
+  const unreadCount = user
+    ? messages.filter(
+        (m) => m.receiver_id === user.id && m.sender_id !== user.id
+      ).length
+    : 0;
+
   const currentYear = new Date().getFullYear();
   const thisYearCount = myLogs.filter(
     (l) => new Date(l.created_at).getFullYear() === currentYear
@@ -288,6 +435,8 @@ function App() {
     { id: 'films', label: 'Films', icon: Flame },
     { id: 'diary', label: 'Diary', icon: BookOpen },
     { id: 'feed', label: 'Feed', icon: MessageSquare },
+    { id: 'people', label: 'People', icon: Users },
+    { id: 'messages', label: 'Messages', icon: MessageCircle },
   ];
 
   return (
@@ -297,6 +446,9 @@ function App() {
       <div className="container">
         <TopBar
           user={user}
+          profile={profile}
+          activeTab={activeTab}
+          unreadCount={unreadCount}
           onSignOut={signOut}
           onOpenProfile={() => setProfileOpen(true)}
           onOpenAuth={(mode) => promptAuth(mode, '')}
@@ -316,18 +468,29 @@ function App() {
             animate={{ opacity: 1, y: 0 }}
           >
             <div className="profile-left">
-              <div className="profile-avatar-lg">
-                {displayName?.[0]?.toUpperCase() || 'U'}
-              </div>
+              {profile?.avatar_url ? (
+                <img
+                  src={profile.avatar_url}
+                  alt={displayName}
+                  className="profile-avatar-lg-img"
+                />
+              ) : (
+                <div className="profile-avatar-lg">
+                  {displayName?.[0]?.toUpperCase() || 'U'}
+                </div>
+              )}
+
               <div>
                 <h2 className="profile-name">{displayName}</h2>
-                <p className="profile-sub">@{username} • {user.email}</p>
+                <p className="profile-sub">
+                  @{username} • {user.email}
+                </p>
               </div>
+
               <button
                 type="button"
-                className="secondary"
+                className="secondary edit-profile-inline-btn"
                 onClick={() => setProfileOpen(true)}
-                style={{ marginLeft: 8, padding: '7px 12px', fontSize: 12 }}
               >
                 <Pencil size={13} />
                 Edit Profile
@@ -344,12 +507,12 @@ function App() {
                 <span>THIS YEAR</span>
               </div>
               <div className="stat-item">
-                <strong>{watchlist.length}</strong>
-                <span>WATCHLIST</span>
+                <strong>{followersCount}</strong>
+                <span>FOLLOWERS</span>
               </div>
               <div className="stat-item">
-                <strong>{myLikesCount}</strong>
-                <span>LIKES</span>
+                <strong>{followingCount}</strong>
+                <span>FOLLOWING</span>
               </div>
             </div>
           </motion.section>
@@ -456,7 +619,26 @@ function App() {
               <DiarySection logs={myLogs} onDeleteLog={deleteLog} />
             )}
 
-            {user && activeTab === 'feed' && <NewsFeed user={user} />}
+            {user && activeTab === 'feed' && (
+              <NewsFeed user={user} profile={profile} />
+            )}
+
+            {user && (activeTab === 'people' || activeTab === 'messages') && (
+              <SocialSection
+                mode={activeTab}
+                currentUser={user}
+                profiles={profiles}
+                follows={follows}
+                messages={messages}
+                activeChatId={activeChatId}
+                onSelectChat={(id) => {
+                  setActiveChatId(id);
+                  setActiveTab('messages');
+                }}
+                onToggleFollow={toggleFollow}
+                onSendMessage={sendMessage}
+              />
+            )}
           </div>
 
           {user && (
@@ -473,6 +655,10 @@ function App() {
                   <div>
                     <Bookmark size={15} className="accent-icon" />
                     <span>In Watchlist: {watchlist.length}</span>
+                  </div>
+                  <div>
+                    <Users size={15} className="accent-icon" />
+                    <span>Followers: {followersCount}</span>
                   </div>
                 </div>
               </div>
@@ -521,8 +707,10 @@ function App() {
       {profileOpen && user && (
         <ProfileModal
           user={user}
+          profile={profile}
           logs={logs}
           watchlist={watchlist}
+          follows={follows}
           likesCount={myLikesCount}
           onUpdateProfile={updateProfile}
           onClose={() => setProfileOpen(false)}
