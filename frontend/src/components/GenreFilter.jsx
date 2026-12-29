@@ -56,18 +56,21 @@ export default function GenreFilter({
 }) {
   const displayGenres = genres.length > 0 ? genres : FALLBACK_GENRES;
   const hasAnyFilter =
-    selectedGenres.length > 0 || Boolean(selectedYear) || Boolean(selectedDecade) || sortBy !== 'popular';
+    selectedGenres.length > 0 ||
+    Boolean(selectedYear) ||
+    Boolean(selectedDecade) ||
+    sortBy !== 'popular';
 
   return (
     <motion.aside
       className="filter-sidebar"
-      initial={{ opacity: 0, x: -12 }}
+      initial={{ opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.22 }}
     >
       <div className="filter-sidebar-header">
         <div className="filter-sidebar-title">
-          <Filter size={14} />
+          <Filter size={13} />
           <span>Discover Filters</span>
         </div>
         {hasAnyFilter && (
@@ -77,13 +80,13 @@ export default function GenreFilter({
             onClick={onResetAll}
             title="Reset all filters"
           >
-            <RotateCcw size={12} />
+            <RotateCcw size={11} />
             Reset
           </button>
         )}
       </div>
 
-      {/* Sort Order */}
+      {/* Sort Order - Compact 2-column */}
       <div className="filter-block">
         <div className="filter-block-label">Sort By</div>
         <div className="sort-toggle-group">
@@ -92,23 +95,23 @@ export default function GenreFilter({
             className={sortBy === 'popular' ? 'sort-pill active' : 'sort-pill'}
             onClick={() => onSelectSort('popular')}
           >
-            <Flame size={13} />
-            Most Popular
+            <Flame size={12} />
+            Popular
           </button>
           <button
             type="button"
             className={sortBy === 'rating' ? 'sort-pill active' : 'sort-pill'}
             onClick={() => onSelectSort('rating')}
           >
-            <Star size={13} />
-            Highest Rated
+            <Star size={12} />
+            Top Rated
           </button>
         </div>
       </div>
 
       {/* Genres */}
       <div className="filter-block">
-        <div className="filter-block-label">Genres (multi-select)</div>
+        <div className="filter-block-label">Genres</div>
         <div className="sidebar-chip-wrap">
           <button
             type="button"
@@ -136,10 +139,10 @@ export default function GenreFilter({
       {/* Decade */}
       <div className="filter-block">
         <div className="filter-block-label">
-          <Calendar size={13} />
+          <Calendar size={12} />
           Decade
         </div>
-        <div className="sidebar-chip-wrap">
+        <div className="sidebar-decade-grid">
           {DECADES.map((d) => {
             const active =
               d.value === null
@@ -160,16 +163,16 @@ export default function GenreFilter({
         </div>
       </div>
 
-      {/* Specific Year (1900-2026 scrollable) */}
+      {/* Year */}
       <div className="filter-block">
         <div className="filter-block-label">
-          <Calendar size={13} />
+          <Calendar size={12} />
           Year (1900–2026)
         </div>
         <div className="sidebar-year-scroll">
           <button
             type="button"
-            className={!selectedYear ? 'side-chip active' : 'side-chip'}
+            className={!selectedYear ? 'side-chip active year-all-chip' : 'side-chip year-all-chip'}
             onClick={() => onSelectYear(null)}
           >
             All Years
@@ -178,7 +181,9 @@ export default function GenreFilter({
             <button
               key={y}
               type="button"
-              className={String(selectedYear) === String(y) ? 'side-chip active' : 'side-chip'}
+              className={
+                String(selectedYear) === String(y) ? 'side-chip active' : 'side-chip'
+              }
               onClick={() => onSelectYear(y)}
             >
               {y}
