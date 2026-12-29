@@ -334,6 +334,12 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
             const postReplies = replies.filter((r) => r.post_id === post.id);
             const showReplies = openRepliesPostId === post.id;
 
+            const isActuallyEdited =
+              post.updated_at &&
+              new Date(post.updated_at).getTime() -
+                new Date(post.created_at).getTime() >
+                5000;
+
             return (
               <motion.div
                 key={post.id}
@@ -358,9 +364,7 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
                       <strong className="bw-author-name">{authorName}</strong>
                       <span className="bw-post-time">
                         {new Date(post.created_at).toLocaleString()}
-                        {post.updated_at &&
-                          post.updated_at !== post.created_at &&
-                          ' • edited'}
+                        {isActuallyEdited && ' • edited'}
                       </span>
                     </div>
                   </div>
