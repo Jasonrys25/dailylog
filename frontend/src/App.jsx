@@ -17,6 +17,11 @@ function App() {
   const [user, setUser] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
 
+  // Auth modal state for guests
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState('signup');
+  const [authMessage, setAuthMessage] = useState('');
+
   const [query, setQuery] = useState('');
   const [movies, setMovies] = useState([]);
   const [isSearchMode, setIsSearchMode] = useState(false);
@@ -42,19 +47,28 @@ function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  // Always load live popular movies on landing page (even for guests)
+  useEffect(() => {
+    fetchPopularMovies();
+  }, []);
+
   useEffect(() => {
     if (user) {
       fetchDiary();
       fetchWatchlist();
       fetchLikes();
-      if (!isSearchMode) fetchPopularMovies();
     } else {
       setLogs([]);
       setWatchlist([]);
       setLikes([]);
-      setMovies([]);
     }
   }, [user]);
+
+  function promptAuth(mode = 'signup', msg = '') {
+    setAuthMode(mode);
+    setAuthMessage(msg);
+    setAuthModalOpen(true);
+  }
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -69,7 +83,7 @@ function App() {
       setMovies(data.results || []);
     } catch (err) {
       console.error(err);
-      alert('Failed to fetch popular movies. Is backend running on port 3000?');
+      alert('Failed to fetch popular movies. Is backend running?');
     } finally {
       setLoading(false);
     }
@@ -77,6 +91,11 @@ function App() {
 
   async function searchMovies(e) {
     e.preventDefault();
+
+    if (!user) {
+      return promptAuth('login', 'Sign in or Sign Up to search movies.');
+    }
+
     if (!query.trim()) return fetchPopularMovies();
 
     setLoading(true);
@@ -89,13 +108,17 @@ function App() {
       setMovies(data.results || []);
     } catch (err) {
       console.error(err);
-      alert('Failed to fetch movies. Is backend running on port 3000?');
+      alert('Failed to fetch movies.');
     } finally {
       setLoading(false);
     }
   }
 
   async function openMovieDetails(movieId) {
+    if (!user) {
+      return promptAuth('signup', 'Sign in or Sign Up to view movie details and reviews.');
+    }
+
     setDetailsLoading(true);
     setTmdbReviews([]);
     try {
@@ -142,7 +165,9 @@ function App() {
   }
 
   async function toggleLike(movie) {
-    if (!user) return;
+    if (!user) {
+      return promptAuth('signup', 'Sign in to like movies.');
+    }
     const existing = likes.find(
       (l) => l.tmdb_movie_id === movie.id && l.user_id === user.id
     );
@@ -166,7 +191,9 @@ function App() {
   }
 
   async function addToWatchlist(movie) {
-    if (!user) return;
+    if (!user) {
+      return promptAuth('signup', 'Sign in to add movies to your Queue / Watchlist.');
+    }
     const { error } = await supabase.from('watchlist').insert({
       user_id: user.id,
       tmdb_movie_id: movie.id,
@@ -210,17 +237,15 @@ function App() {
     else fetchWatchlist();
   }
 
-  if (!user) {
-    return (
-      <>
-        <BackgroundOrbs />
-        <AuthScreen />
-      </>
-    );
+  function handleQueueClick() {
+    if (!user) {
+      return promptAuth('login', 'Sign in to view your Queue / Watchlist.');
+    }
+    document.getElementById('watchlist-section')?.scrollIntoView({ behavior: 'smooth' });
   }
 
-  const myLogs = logs.filter((l) => l.user_id === user.id);
-  const myLikesCount = likes.filter((l) => l.user_id === user.id).length;
+  const myLogs = user ? logs.filter((l) => l.user_id === user.id) : [];
+  const myLikesCount = user ? likes.filter((l) => l.user_id === user.id).length : 0;
 
   return (
     <>
@@ -231,6 +256,8 @@ function App() {
           user={user}
           onSignOut={signOut}
           onOpenProfile={() => setProfileOpen(true)}
+          onOpenAuth={(mode) => promptAuth(mode, '')}
+          onOpenQueue={handleQueueClick}
         />
 
         <motion.form
@@ -246,7 +273,7 @@ function App() {
             onChange={(e) => setQuery(e.target.value)}
           />
           <button type="submit">Search</button>
-          {isSearchMode && (
+          {user && isSearchMode && (
             <button type="button" className="secondary" onClick={fetchPopularMovies}>
               <Flame size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
               Trending
@@ -255,7 +282,7 @@ function App() {
         </motion.form>
 
         <h2 className="section-title" style={{ marginTop: 0 }}>
-          {isSearchMode ? 'Search Results' : 'Popular Today (Live)'}
+          {user && isSearchMode ? 'Search Results' : 'Popular Today (Live)'}
         </h2>
 
         {loading && <p className="empty-text">Loading movies...</p>}
@@ -263,9 +290,11 @@ function App() {
         <motion.div className="movie-grid" layout>
           <AnimatePresence>
             {movies.map((movie, index) => {
-              const isLiked = likes.some(
-                (l) => l.tmdb_movie_id === movie.id && l.user_id === user.id
-              );
+              const isLiked = user
+                ? likes.some(
+                    (l) => l.tmdb_movie_id === movie.id && l.user_id === user.id
+                  )
+                : false;
               return (
                 <MovieCard
                   key={movie.id}
@@ -281,15 +310,31 @@ function App() {
           </AnimatePresence>
         </motion.div>
 
-        <NewsFeed user={user} />
-
-        <DiarySection logs={myLogs} onDeleteLog={deleteLog} />
-        <WatchlistSection watchlist={watchlist} onDeleteWatchlist={deleteWatchlist} />
+        {user && (
+          <>
+            <NewsFeed user={user} />
+            <DiarySection logs={myLogs} onDeleteLog={deleteLog} />
+            <div id="watchlist-section">
+              <WatchlistSection
+                watchlist={watchlist}
+                onDeleteWatchlist={deleteWatchlist}
+              />
+            </div>
+          </>
+        )}
 
         <div className="footer">
           This product uses the TMDB API but is not endorsed or certified by TMDB.
         </div>
       </div>
+
+      {authModalOpen && !user && (
+        <AuthScreen
+          initialMode={authMode}
+          message={authMessage}
+          onClose={() => setAuthModalOpen(false)}
+        />
+      )}
 
       <MovieDetailsModal
         selectedMovie={selectedMovie}
@@ -299,9 +344,9 @@ function App() {
         onAddWatchlist={addToWatchlist}
         onSubmitDiaryEntry={submitDiaryEntry}
         allLogs={logs}
-        userEmail={user.email}
+        userEmail={user?.email || ''}
         isLiked={
-          selectedMovie
+          selectedMovie && user
             ? likes.some(
                 (l) => l.tmdb_movie_id === selectedMovie.id && l.user_id === user.id
               )
@@ -310,7 +355,7 @@ function App() {
         onToggleLike={toggleLike}
       />
 
-      {profileOpen && (
+      {profileOpen && user && (
         <ProfileModal
           user={user}
           logs={logs}

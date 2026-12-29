@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Film } from 'lucide-react';
+import { Film, X } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 
-export default function AuthScreen() {
-  const [authMode, setAuthMode] = useState('login');
+export default function AuthScreen({ onClose, initialMode = 'login', message = '' }) {
+  const [authMode, setAuthMode] = useState(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+
+  useEffect(() => {
+    setAuthMode(initialMode);
+  }, [initialMode]);
 
   async function handleAuthSubmit(e) {
     e.preventDefault();
@@ -34,6 +38,8 @@ export default function AuthScreen() {
       } else if (data.user && data.user.identities?.length === 0) {
         alert('This email is already registered. Please log in.');
         setAuthMode('login');
+      } else if (onClose) {
+        onClose();
       }
     } else {
       const { error } = await supabase.auth.signInWithPassword({
@@ -43,17 +49,25 @@ export default function AuthScreen() {
       setAuthLoading(false);
 
       if (error) alert(error.message);
+      else if (onClose) onClose();
     }
   }
 
   return (
-    <div className="container">
+    <div className="modal-overlay" onClick={onClose}>
       <motion.div
         className="auth-box"
         initial={{ opacity: 0, y: 30, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.45, ease: 'easeOut' }}
+        transition={{ duration: 0.35, ease: 'easeOut' }}
+        onClick={(e) => e.stopPropagation()}
       >
+        {onClose && (
+          <button type="button" className="auth-close" onClick={onClose}>
+            <X size={18} />
+          </button>
+        )}
+
         <h1 style={{ textAlign: 'center' }}>
           DailyLog <Film size={22} style={{ verticalAlign: 'middle' }} />
         </h1>
@@ -61,6 +75,12 @@ export default function AuthScreen() {
         <h2 style={{ textAlign: 'center', marginBottom: 4 }}>
           {authMode === 'login' ? 'Welcome Back' : 'Create an Account'}
         </h2>
+
+        {message && (
+          <p style={{ textAlign: 'center', fontSize: 13, color: '#94a3b8', margin: '0 0 8px' }}>
+            {message}
+          </p>
+        )}
 
         <AnimatePresence mode="wait">
           <motion.form
