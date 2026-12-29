@@ -55,10 +55,16 @@ function App() {
   const [genres, setGenres] = useState([]);
   const [selectedGenres, setSelectedGenres] = useState([]);
   const [selectedYear, setSelectedYear] = useState(null);
+  const [selectedDecade, setSelectedDecade] = useState(null);
 
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [isDiscoverMode, setIsDiscoverMode] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalResults, setTotalResults] = useState(0);
 
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [tmdbReviews, setTmdbReviews] = useState([]);
@@ -72,6 +78,7 @@ function App() {
   const [messages, setMessages] = useState([]);
 
   const moviesSectionRef = useRef(null);
+  const loadMoreRef = useRef(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -86,7 +93,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    fetchPopularMovies();
+    fetchPopularMovies(1, false);
     fetchGenres();
   }, []);
 
@@ -109,6 +116,30 @@ function App() {
       setMessages([]);
     }
   }, [user]);
+
+  // Infinite scroll observer
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (
+          entries[0].isIntersecting &&
+          page < totalPages &&
+          !loading &&
+          !loadingMore &&
+          activeTab === 'films'
+        ) {
+          loadNextPage();
+        }
+      },
+      { rootMargin: '300px' }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [page, totalPages, loading, loadingMore, activeTab, selectedGenres, selectedYear, selectedDecade, isSearchMode, isDiscoverMode]);
 
   function promptAuth(mode = 'signup', msg = '') {
     setAuthMode(mode);
@@ -200,48 +231,96 @@ function App() {
     }
   }
 
-  async function fetchPopularMovies() {
-    setLoading(true);
-    setIsSearchMode(false);
-    setIsDiscoverMode(false);
-    setSelectedGenres([]);
-    setSelectedYear(null);
+  async function fetchPopularMovies(pageNum = 1, append = false) {
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+
+    if (!append) {
+      setIsSearchMode(false);
+      setIsDiscoverMode(false);
+    }
+
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/movies/popular`);
+      const res = await fetch(
+        `${import.meta.env.VITE_API_URL}/api/movies/popular?page=${pageNum}`
+      );
       const data = await res.json();
-      setMovies(data.results || []);
+      const next = data.results || [];
+
+      setMovies((prev) => (append ? [...prev, ...next] : next));
+      setPage(data.page || pageNum);
+      setTotalPages(data.totalPages || 1);
+      setTotalResults(data.totalResults || next.length);
     } catch (err) {
       console.error(err);
-      alert('Failed to fetch popular movies. Is backend running?');
+      if (!append) alert('Failed to fetch popular movies.');
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   }
 
-  async function fetchDiscoverMovies(genreIds, yearVal) {
-    setLoading(true);
-    setIsSearchMode(false);
-    setIsDiscoverMode(true);
+  async function fetchDiscoverMovies(
+    genreIds,
+    yearVal,
+    decadeVal,
+    pageNum = 1,
+    append = false
+  ) {
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+
+    if (!append) {
+      setIsSearchMode(false);
+      setIsDiscoverMode(true);
+    }
+
     try {
       const params = new URLSearchParams();
+      params.append('page', String(pageNum));
+
       if (genreIds && genreIds.length > 0) {
         params.append('genres', genreIds.join(','));
       }
       if (yearVal) {
         params.append('year', String(yearVal));
+      } else if (decadeVal) {
+        params.append('decade', String(decadeVal));
       }
 
       const res = await fetch(
         `${import.meta.env.VITE_API_URL}/api/movies/discover?${params.toString()}`
       );
       const data = await res.json();
-      setMovies(data.results || []);
-      moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+      const next = data.results || [];
+
+      setMovies((prev) => (append ? [...prev, ...next] : next));
+      setPage(data.page || pageNum);
+      setTotalPages(data.totalPages || 1);
+      setTotalResults(data.totalResults || next.length);
+
+      if (!append) {
+        moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }
     } catch (err) {
       console.error(err);
-      alert('Failed to filter movies.');
+      if (!append) alert('Failed to filter movies.');
     } finally {
       setLoading(false);
+      setLoadingMore(false);
+    }
+  }
+
+  function loadNextPage() {
+    const nextPage = page + 1;
+    if (nextPage > totalPages) return;
+
+    if (isSearchMode) return;
+
+    if (isDiscoverMode) {
+      fetchDiscoverMovies(selectedGenres, selectedYear, selectedDecade, nextPage, true);
+    } else {
+      fetchPopularMovies(nextPage, true);
     }
   }
 
@@ -252,19 +331,19 @@ function App() {
 
     setSelectedGenres(nextGenres);
 
-    if (nextGenres.length === 0 && !selectedYear) {
-      fetchPopularMovies();
+    if (nextGenres.length === 0 && !selectedYear && !selectedDecade) {
+      fetchPopularMovies(1, false);
     } else {
-      fetchDiscoverMovies(nextGenres, selectedYear);
+      fetchDiscoverMovies(nextGenres, selectedYear, selectedDecade, 1, false);
     }
   }
 
   function handleClearGenres() {
     setSelectedGenres([]);
-    if (!selectedYear) {
-      fetchPopularMovies();
+    if (!selectedYear && !selectedDecade) {
+      fetchPopularMovies(1, false);
     } else {
-      fetchDiscoverMovies([], selectedYear);
+      fetchDiscoverMovies([], selectedYear, selectedDecade, 1, false);
     }
   }
 
@@ -272,10 +351,22 @@ function App() {
     const nextYear = yearVal === null ? null : yearVal;
     setSelectedYear(nextYear);
 
-    if (selectedGenres.length === 0 && !nextYear) {
-      fetchPopularMovies();
+    if (selectedGenres.length === 0 && !nextYear && !selectedDecade) {
+      fetchPopularMovies(1, false);
     } else {
-      fetchDiscoverMovies(selectedGenres, nextYear);
+      fetchDiscoverMovies(selectedGenres, nextYear, selectedDecade, 1, false);
+    }
+  }
+
+  function handleSelectDecade(decadeVal) {
+    const nextDecade = decadeVal === null ? null : decadeVal;
+    setSelectedDecade(nextDecade);
+    setSelectedYear(null);
+
+    if (selectedGenres.length === 0 && !nextDecade) {
+      fetchPopularMovies(1, false);
+    } else {
+      fetchDiscoverMovies(selectedGenres, null, nextDecade, 1, false);
     }
   }
 
@@ -286,7 +377,7 @@ function App() {
       return promptAuth('login', 'Sign in or Sign Up to search movies.');
     }
 
-    if (!query.trim()) return fetchPopularMovies();
+    if (!query.trim()) return fetchPopularMovies(1, false);
 
     setLoading(true);
     setIsSearchMode(true);
@@ -297,6 +388,9 @@ function App() {
       );
       const data = await res.json();
       setMovies(data.results || []);
+      setPage(1);
+      setTotalPages(1);
+      setTotalResults((data.results || []).length);
       setActiveTab('films');
       moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
@@ -521,18 +615,26 @@ function App() {
     : 0;
 
   const genreMap = {};
-  (genres.length > 0 ? genres : Object.entries(FALLBACK_GENRE_MAP).map(([id, name]) => ({ id: Number(id), name }))).forEach((g) => {
+  (genres.length > 0
+    ? genres
+    : Object.entries(FALLBACK_GENRE_MAP).map(([id, name]) => ({
+        id: Number(id),
+        name,
+      }))
+  ).forEach((g) => {
     genreMap[g.id] = g.name;
   });
 
   const selectedGenreNames = selectedGenres.map((id) => genreMap[id]).filter(Boolean);
 
+  const decadeLabel = selectedDecade ? `${selectedDecade}s` : null;
+
   const gridHeading = isSearchMode
     ? 'Search Results'
     : isDiscoverMode
-    ? `${selectedGenreNames.length > 0 ? selectedGenreNames.join(' + ') : 'All Genres'}${
-        selectedYear ? ` (${selectedYear})` : ''
-      }`
+    ? `${selectedGenreNames.length > 0 ? selectedGenreNames.join(' + ') : 'All Genres'} ${
+        selectedYear ? `(${selectedYear})` : decadeLabel ? `(${decadeLabel})` : ''
+      }`.trim()
     : 'Popular Today (Live)';
 
   return (
@@ -581,30 +683,37 @@ function App() {
                   genres={genres}
                   selectedGenres={selectedGenres}
                   selectedYear={selectedYear}
+                  selectedDecade={selectedDecade}
                   onToggleGenre={handleToggleGenre}
                   onClearGenres={handleClearGenres}
                   onSelectYear={handleSelectYear}
+                  onSelectDecade={handleSelectDecade}
                 />
 
                 <div className="section-header">
                   <h2>{gridHeading}</h2>
-                  {(isDiscoverMode || isSearchMode) && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      style={{ padding: '4px 10px', fontSize: 11 }}
-                      onClick={fetchPopularMovies}
-                    >
-                      Reset to Popular
-                    </button>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="count-badge">
+                      {totalResults > 0 ? `${totalResults} movies` : ''}
+                    </span>
+                    {(isDiscoverMode || isSearchMode) && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        style={{ padding: '4px 10px', fontSize: 11 }}
+                        onClick={() => fetchPopularMovies(1, false)}
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {loading && <p className="empty-text">Loading movies...</p>}
 
                 {!loading && movies.length === 0 && (
                   <p className="empty-text">
-                    No movies found for this genre/year combination.
+                    No movies found for this combination.
                   </p>
                 )}
 
@@ -619,7 +728,7 @@ function App() {
                         : false;
                       return (
                         <MovieCard
-                          key={movie.id}
+                          key={`${movie.id}-${index}`}
                           movie={movie}
                           index={index}
                           isLiked={isLiked}
@@ -631,6 +740,28 @@ function App() {
                     })}
                   </AnimatePresence>
                 </motion.div>
+
+                {/* Infinite Scroll Sentinel + Load More Button */}
+                {!loading && !isSearchMode && movies.length > 0 && (
+                  <div className="load-more-zone" ref={loadMoreRef}>
+                    {page < totalPages ? (
+                      <button
+                        type="button"
+                        className="load-more-btn"
+                        disabled={loadingMore}
+                        onClick={loadNextPage}
+                      >
+                        {loadingMore
+                          ? 'Loading more movies...'
+                          : `Load More Movies (Page ${page} of ${totalPages})`}
+                      </button>
+                    ) : (
+                      <p className="empty-text" style={{ textAlign: 'center' }}>
+                        You've reached the end ({movies.length} movies loaded).
+                      </p>
+                    )}
+                  </div>
+                )}
               </>
             )}
 

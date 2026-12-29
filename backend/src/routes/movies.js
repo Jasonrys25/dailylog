@@ -23,10 +23,16 @@ function formatMovie(movie) {
 // 1. Popular today (live)
 router.get("/popular", async (req, res) => {
   try {
-    const url = `${TMDB_BASE}/trending/movie/day?api_key=${process.env.TMDB_API_KEY}`;
+    const page = Number(req.query.page) || 1;
+    const url = `${TMDB_BASE}/trending/movie/day?api_key=${process.env.TMDB_API_KEY}&page=${page}`;
     const response = await fetch(url);
     const data = await response.json();
-    res.json({ results: (data.results || []).map(formatMovie) });
+    res.json({
+      results: (data.results || []).map(formatMovie),
+      page: data.page || page,
+      totalPages: Math.min(data.total_pages || 1, 500),
+      totalResults: data.total_results || 0,
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to fetch popular movies" });
@@ -46,31 +52,54 @@ router.get("/genres", async (req, res) => {
   }
 });
 
-// 3. Discover by multiple genres (AND) and/or year
+// 3. Discover by multi-genre (AND), exact year, decade range, or all years + pagination
 router.get("/discover", async (req, res) => {
   try {
-    const { genres, year } = req.query;
+    const { genres, year, decade, startYear, endYear } = req.query;
+    const page = Number(req.query.page) || 1;
+
     const params = new URLSearchParams({
       api_key: process.env.TMDB_API_KEY,
       language: "en-US",
       sort_by: "popularity.desc",
       include_adult: "false",
-      page: "1",
+      page: String(page),
     });
 
-    // Comma-separated IDs in with_genres = AND (must have all selected genres)
+    // Comma-separated IDs = AND match (e.g. 28,35 = Action AND Comedy)
     if (genres && genres.trim()) {
       params.append("with_genres", genres.trim());
     }
+
     if (year && year.trim()) {
       params.append("primary_release_year", year.trim());
+    } else if (startYear || endYear) {
+      if (startYear) params.append("primary_release_date.gte", `${startYear}-01-01`);
+      if (endYear) params.append("primary_release_date.lte", `${endYear}-12-31`);
+    } else if (decade && decade.trim()) {
+      const dec = decade.trim().toLowerCase();
+      if (dec === "pre-1920") {
+        params.append("primary_release_date.gte", "1870-01-01");
+        params.append("primary_release_date.lte", "1919-12-31");
+      } else {
+        const start = parseInt(dec, 10);
+        if (!Number.isNaN(start)) {
+          params.append("primary_release_date.gte", `${start}-01-01`);
+          params.append("primary_release_date.lte", `${start + 9}-12-31`);
+        }
+      }
     }
 
     const url = `${TMDB_BASE}/discover/movie?${params.toString()}`;
     const response = await fetch(url);
     const data = await response.json();
 
-    res.json({ results: (data.results || []).map(formatMovie) });
+    res.json({
+      results: (data.results || []).map(formatMovie),
+      page: data.page || page,
+      totalPages: Math.min(data.total_pages || 1, 500),
+      totalResults: data.total_results || 0,
+    });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Failed to discover movies" });

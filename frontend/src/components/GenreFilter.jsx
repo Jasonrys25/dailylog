@@ -23,15 +23,34 @@ const FALLBACK_GENRES = [
   { id: 37, name: 'Western' },
 ];
 
-const YEARS = ['All', 2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012];
+const DECADES = [
+  { label: 'All', value: null },
+  { label: '2020s', value: 2020 },
+  { label: '2010s', value: 2010 },
+  { label: '2000s', value: 2000 },
+  { label: '1990s', value: 1990 },
+  { label: '1980s', value: 1980 },
+  { label: '1970s', value: 1970 },
+  { label: '1960s', value: 1960 },
+  { label: '1950s', value: 1950 },
+  { label: '1940s', value: 1940 },
+  { label: '1930s', value: 1930 },
+  { label: '1920s', value: 1920 },
+  { label: 'Pre-1920', value: 'pre-1920' },
+];
+
+// Generate years from 2026 down to 1900
+const ALL_YEARS = Array.from({ length: 2026 - 1900 + 1 }, (_, i) => 2026 - i);
 
 export default function GenreFilter({
   genres = [],
   selectedGenres = [],
   selectedYear,
+  selectedDecade,
   onToggleGenre,
   onClearGenres,
   onSelectYear,
+  onSelectDecade,
 }) {
   const displayGenres = genres.length > 0 ? genres : FALLBACK_GENRES;
 
@@ -41,6 +60,7 @@ export default function GenreFilter({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
     >
+      {/* Genres */}
       <div className="genre-filter-row">
         <div className="genre-filter-label">
           <Filter size={14} />
@@ -72,25 +92,58 @@ export default function GenreFilter({
         </div>
       </div>
 
+      {/* Decades */}
+      <div className="genre-filter-row year-row">
+        <div className="genre-filter-label">
+          <Calendar size={14} />
+          <span>Decade</span>
+        </div>
+
+        <div className="year-pills-wrap">
+          {DECADES.map((d) => {
+            const active =
+              d.value === null
+                ? !selectedDecade && !selectedYear
+                : String(selectedDecade) === String(d.value) && !selectedYear;
+
+            return (
+              <button
+                key={d.label}
+                type="button"
+                className={active ? 'year-chip active' : 'year-chip'}
+                onClick={() => onSelectDecade(d.value)}
+              >
+                {d.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Specific Year (scrollable 1900–2026) */}
       <div className="genre-filter-row year-row">
         <div className="genre-filter-label">
           <Calendar size={14} />
           <span>Year</span>
         </div>
 
-        <div className="year-pills-wrap">
-          {YEARS.map((y) => {
-            const isAll = y === 'All';
-            const active = isAll
-              ? !selectedYear
-              : String(selectedYear) === String(y);
+        <div className="year-pills-wrap year-scroll-row">
+          <button
+            type="button"
+            className={!selectedYear ? 'year-chip active' : 'year-chip'}
+            onClick={() => onSelectYear(null)}
+          >
+            All Years
+          </button>
 
+          {ALL_YEARS.map((y) => {
+            const active = String(selectedYear) === String(y);
             return (
               <button
                 key={y}
                 type="button"
                 className={active ? 'year-chip active' : 'year-chip'}
-                onClick={() => onSelectYear(isAll ? null : y)}
+                onClick={() => onSelectYear(y)}
               >
                 {y}
               </button>
