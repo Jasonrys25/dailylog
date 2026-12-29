@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, Star, Bookmark, BookOpen, MessageSquare } from 'lucide-react';
+import {
+  Flame,
+  Star,
+  Bookmark,
+  BookOpen,
+  MessageSquare,
+  Pencil,
+} from 'lucide-react';
 import { supabase } from './supabaseClient';
 import BackgroundOrbs from './components/BackgroundOrbs';
 import TopBar from './components/TopBar';
@@ -72,6 +79,22 @@ function App() {
 
   async function signOut() {
     await supabase.auth.signOut();
+  }
+
+  async function updateProfile({ displayName, username }) {
+    const { data, error } = await supabase.auth.updateUser({
+      data: {
+        display_name: displayName,
+        username,
+      },
+    });
+
+    if (error) {
+      alert(error.message);
+    } else if (data.user) {
+      setUser(data.user);
+      alert('Profile updated!');
+    }
   }
 
   async function fetchPopularMovies() {
@@ -192,7 +215,7 @@ function App() {
   }
 
   async function addToWatchlist(movie) {
-    if (!user) return promptAuth('signup', 'Sign in to add movies to your Queue.');
+    if (!user) return promptAuth('signup', 'Sign in to add movies to your Watchlist.');
     const { error } = await supabase.from('watchlist').insert({
       user_id: user.id,
       tmdb_movie_id: movie.id,
@@ -212,7 +235,10 @@ function App() {
 
     const { error } = await supabase.from('logs').insert({
       user_id: user.id,
-      user_email: user.email,
+      user_email:
+        user?.user_metadata?.display_name ||
+        user?.user_metadata?.username ||
+        user.email,
       tmdb_movie_id: movie.id,
       title: movie.title,
       poster_path: movie.poster,
@@ -236,11 +262,20 @@ function App() {
     else fetchWatchlist();
   }
 
-  function handleQueueClick() {
-    if (!user) return promptAuth('login', 'Sign in to view your Queue.');
+  function handleWatchlistClick() {
+    if (!user) return promptAuth('login', 'Sign in to view your Watchlist.');
     setActiveTab('diary');
     document.getElementById('watchlist-sidebar')?.scrollIntoView({ behavior: 'smooth' });
   }
+
+  const displayName =
+    user?.user_metadata?.display_name ||
+    user?.user_metadata?.username ||
+    user?.email?.split('@')[0] ||
+    'User';
+
+  const username =
+    user?.user_metadata?.username || user?.email?.split('@')[0] || 'user';
 
   const myLogs = user ? logs.filter((l) => l.user_id === user.id) : [];
   const myLikesCount = user ? likes.filter((l) => l.user_id === user.id).length : 0;
@@ -265,7 +300,7 @@ function App() {
           onSignOut={signOut}
           onOpenProfile={() => setProfileOpen(true)}
           onOpenAuth={(mode) => promptAuth(mode, '')}
-          onOpenQueue={handleQueueClick}
+          onOpenWatchlist={handleWatchlistClick}
           onOpenLog={() => {
             setActiveTab('films');
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -273,7 +308,7 @@ function App() {
           onSelectTab={(tab) => setActiveTab(tab)}
         />
 
-        {/* Logged-in Profile Banner (Letterboxd style) */}
+        {/* Profile Banner */}
         {user && (
           <motion.section
             className="profile-banner"
@@ -282,12 +317,21 @@ function App() {
           >
             <div className="profile-left">
               <div className="profile-avatar-lg">
-                {user.email?.[0]?.toUpperCase() || 'U'}
+                {displayName?.[0]?.toUpperCase() || 'U'}
               </div>
               <div>
-                <h2 className="profile-name">{user.email.split('@')[0]}</h2>
-                <p className="profile-sub">{user.email}</p>
+                <h2 className="profile-name">{displayName}</h2>
+                <p className="profile-sub">@{username} • {user.email}</p>
               </div>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setProfileOpen(true)}
+                style={{ marginLeft: 8, padding: '7px 12px', fontSize: 12 }}
+              >
+                <Pencil size={13} />
+                Edit Profile
+              </button>
             </div>
 
             <div className="profile-stats-row">
@@ -301,7 +345,7 @@ function App() {
               </div>
               <div className="stat-item">
                 <strong>{watchlist.length}</strong>
-                <span>QUEUE</span>
+                <span>WATCHLIST</span>
               </div>
               <div className="stat-item">
                 <strong>{myLikesCount}</strong>
@@ -311,7 +355,7 @@ function App() {
           </motion.section>
         )}
 
-        {/* Animated Tab Bar when logged in */}
+        {/* Profile Tabs */}
         {user && (
           <div className="profile-tabs">
             {tabs.map((tab) => {
@@ -367,7 +411,7 @@ function App() {
           )}
         </motion.form>
 
-        {/* Two-column Letterboxd-style layout */}
+        {/* Main Layout */}
         <div className="main-layout">
           <div className="main-column">
             {(!user || activeTab === 'films') && (
@@ -415,7 +459,6 @@ function App() {
             {user && activeTab === 'feed' && <NewsFeed user={user} />}
           </div>
 
-          {/* Right Sidebar like Letterboxd */}
           {user && (
             <aside className="sidebar-column" id="watchlist-sidebar">
               <div className="sidebar-block">
@@ -429,7 +472,7 @@ function App() {
                   </div>
                   <div>
                     <Bookmark size={15} className="accent-icon" />
-                    <span>In Queue: {watchlist.length}</span>
+                    <span>In Watchlist: {watchlist.length}</span>
                   </div>
                 </div>
               </div>
@@ -463,7 +506,7 @@ function App() {
         onAddWatchlist={addToWatchlist}
         onSubmitDiaryEntry={submitDiaryEntry}
         allLogs={logs}
-        userEmail={user?.email || ''}
+        userEmail={displayName || user?.email || ''}
         isLiked={
           selectedMovie && user
             ? likes.some(
@@ -481,6 +524,7 @@ function App() {
           logs={logs}
           watchlist={watchlist}
           likesCount={myLikesCount}
+          onUpdateProfile={updateProfile}
           onClose={() => setProfileOpen(false)}
         />
       )}

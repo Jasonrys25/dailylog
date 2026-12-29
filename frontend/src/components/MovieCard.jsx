@@ -52,10 +52,10 @@ export default function MovieCard({
               e.stopPropagation();
               onAddWatchlist(movie);
             }}
-            title="Add to Queue"
+            title="Add to Watchlist"
           >
             <BookmarkPlus size={13} />
-            Queue
+            Watchlist
           </button>
         </div>
       </div>

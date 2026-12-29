@@ -10,7 +10,7 @@ export default function WatchlistSection({ watchlist, onDeleteWatchlist }) {
       </div>
 
       {watchlist.length === 0 ? (
-        <p className="empty-text">Your queue is empty.</p>
+        <p className="empty-text">Your watchlist is empty.</p>
       ) : (
         <div className="watchlist-mini-grid">
           {watchlist.map((item) => (
@@ -30,7 +30,7 @@ export default function WatchlistSection({ watchlist, onDeleteWatchlist }) {
                 type="button"
                 className="remove-mini-btn"
                 onClick={() => onDeleteWatchlist(item.id)}
-                title="Remove"
+                title="Remove from watchlist"
               >
                 <Trash2 size={12} />
               </button>

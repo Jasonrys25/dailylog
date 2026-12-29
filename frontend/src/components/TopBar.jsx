@@ -14,10 +14,16 @@ export default function TopBar({
   onSignOut,
   onOpenProfile,
   onOpenAuth,
-  onOpenQueue,
+  onOpenWatchlist,
   onOpenLog,
   onSelectTab,
 }) {
+  const displayName =
+    user?.user_metadata?.display_name ||
+    user?.user_metadata?.username ||
+    user?.email?.split('@')[0] ||
+    'User';
+
   return (
     <motion.header
       className="top-bar"
@@ -30,11 +36,9 @@ export default function TopBar({
         onClick={() => onSelectTab?.('films')}
         style={{ cursor: 'pointer' }}
       >
-        <div className="brand-dots">
-          <span className="dot dot-orange" />
-          <span className="dot dot-green" />
-          <span className="dot dot-blue" />
-        </div>
+        <span className="brand-logo-wrap">
+          <img src="/logow.png" alt="DailyLog Logo" className="brand-logo" />
+        </span>
         <h1>DailyLog</h1>
       </div>
 
@@ -67,10 +71,10 @@ export default function TopBar({
           <button
             type="button"
             className="nav-link"
-            onClick={onOpenQueue}
+            onClick={onOpenWatchlist}
           >
             <Bookmark size={15} />
-            Queue
+            Watchlist
           </button>
         </nav>
       ) : null}
@@ -81,10 +85,10 @@ export default function TopBar({
             <button
               type="button"
               className="pill-btn secondary"
-              onClick={onOpenQueue}
+              onClick={onOpenWatchlist}
             >
               <Bookmark size={16} />
-              Queue
+              Watchlist
             </button>
             <button
               type="button"
@@ -108,8 +112,9 @@ export default function TopBar({
               title="Profile"
             >
               <div className="mini-avatar">
-                {user.email?.[0]?.toUpperCase() || 'U'}
+                {displayName?.[0]?.toUpperCase() || 'U'}
               </div>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>{displayName}</span>
               <User size={14} />
             </button>
 

@@ -131,7 +131,7 @@ export default function MovieDetailsModal({
                           onClick={() => onAddWatchlist(selectedMovie)}
                         >
                           <BookmarkPlus size={15} />
-                          Add to Queue
+                          Add to Watchlist
                         </button>
                         <button
                           type="button"
