@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { UserPlus, UserCheck, Send, MessageCircle, Users } from 'lucide-react';
+import {
+  UserPlus,
+  UserCheck,
+  Send,
+  MessageCircle,
+  Lock,
+} from 'lucide-react';
 
 export default function SocialSection({
-  mode, // 'people' | 'messages'
+  mode,
   currentUser,
   profiles,
   follows,
@@ -19,6 +25,16 @@ export default function SocialSection({
   const myFollowingIds = follows
     .filter((f) => f.follower_id === currentUser.id)
     .map((f) => f.following_id);
+
+  const isMutual = (otherUserId) => {
+    const iFollowThem = follows.some(
+      (f) => f.follower_id === currentUser.id && f.following_id === otherUserId
+    );
+    const theyFollowMe = follows.some(
+      (f) => f.follower_id === otherUserId && f.following_id === currentUser.id
+    );
+    return iFollowThem && theyFollowMe;
+  };
 
   const getFollowersCount = (userId) =>
     follows.filter((f) => f.following_id === userId).length;
@@ -57,7 +73,9 @@ export default function SocialSection({
         ) : (
           <div className="people-grid">
             {filtered.map((person) => {
-              const isFollowing = myFollowingIds.includes(person.id);
+              const following = myFollowingIds.includes(person.id);
+              const mutual = isMutual(person.id);
+
               return (
                 <motion.div
                   key={person.id}
@@ -83,7 +101,10 @@ export default function SocialSection({
                       <strong className="person-name">
                         {person.display_name || person.username || 'Member'}
                       </strong>
-                      <p className="person-username">@{person.username || 'user'}</p>
+                      <p className="person-username">
+                        @{person.username || 'user'}{' '}
+                        {mutual && <span className="mutual-badge">Mutual</span>}
+                      </p>
                     </div>
                   </div>
 
@@ -96,20 +117,28 @@ export default function SocialSection({
                   <div className="person-actions">
                     <button
                       type="button"
-                      className={isFollowing ? 'secondary' : 'primary-btn'}
+                      className={following ? 'secondary' : 'primary-btn'}
                       onClick={() => onToggleFollow(person.id)}
                     >
-                      {isFollowing ? <UserCheck size={14} /> : <UserPlus size={14} />}
-                      {isFollowing ? 'Following' : 'Follow'}
+                      {following ? <UserCheck size={14} /> : <UserPlus size={14} />}
+                      {following ? 'Following' : 'Follow'}
                     </button>
 
                     <button
                       type="button"
                       className="secondary"
-                      onClick={() => onSelectChat(person.id)}
+                      disabled={!mutual}
+                      title={
+                        mutual
+                          ? 'Message this mutual follower'
+                          : 'Follow each other to unlock direct messages'
+                      }
+                      onClick={() => {
+                        if (mutual) onSelectChat(person.id);
+                      }}
                     >
-                      <MessageCircle size={14} />
-                      Message
+                      {mutual ? <MessageCircle size={14} /> : <Lock size={14} />}
+                      {mutual ? 'Message' : 'Mutual only'}
                     </button>
                   </div>
                 </motion.div>
@@ -121,9 +150,13 @@ export default function SocialSection({
     );
   }
 
-  // Messages / Chat View
-  const chatPartners = profiles.filter((p) => p.id !== currentUser.id);
-  const activePartner = chatPartners.find((p) => p.id === activeChatId) || chatPartners[0];
+  // Messages View — MUTUALS ONLY
+  const mutualPartners = profiles.filter(
+    (p) => p.id !== currentUser.id && isMutual(p.id)
+  );
+
+  const activePartner =
+    mutualPartners.find((p) => p.id === activeChatId) || mutualPartners[0];
 
   const conversation = messages
     .filter(
@@ -144,16 +177,23 @@ export default function SocialSection({
   return (
     <section className="panel-section">
       <div className="section-header">
-        <h2>Direct Messages</h2>
-        <span className="count-badge">Private chat</span>
+        <h2>Direct Messages (Mutuals Only)</h2>
+        <span className="count-badge">{mutualPartners.length} mutuals</span>
       </div>
 
-      {chatPartners.length === 0 ? (
-        <p className="empty-text">No other users to message yet.</p>
+      {mutualPartners.length === 0 ? (
+        <div className="mutual-empty-box">
+          <Lock size={20} />
+          <h3>Messages unlock when you mutually follow each other</h3>
+          <p className="empty-text">
+            Go to the <strong>People</strong> tab and follow someone back who follows you.
+            You can still post and interact with everyone in the <strong>Feed</strong>.
+          </p>
+        </div>
       ) : (
         <div className="chat-layout">
           <div className="chat-users-list">
-            {chatPartners.map((p) => {
+            {mutualPartners.map((p) => {
               const isActive = activePartner?.id === p.id;
               return (
                 <button
@@ -185,12 +225,12 @@ export default function SocialSection({
                   <strong>
                     {activePartner.display_name || activePartner.username}
                   </strong>
-                  <span>@{activePartner.username}</span>
+                  <span>@{activePartner.username} • Mutual</span>
                 </div>
 
                 <div className="chat-messages">
                   {conversation.length === 0 ? (
-                    <p className="empty-text">Start a conversation with this member.</p>
+                    <p className="empty-text">Start a conversation with this mutual.</p>
                   ) : (
                     conversation.map((msg) => {
                       const mine = msg.sender_id === currentUser.id;
@@ -221,7 +261,7 @@ export default function SocialSection({
                 </form>
               </>
             ) : (
-              <p className="empty-text">Select a user to message.</p>
+              <p className="empty-text">Select a mutual follower to message.</p>
             )}
           </div>
         </div>

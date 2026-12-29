@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Send } from 'lucide-react';
+import { Send, Film, Sparkles, MessageSquare } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 
-export default function NewsFeed({ user, profile }) {
+export default function NewsFeed({ user, profile, profiles = [], movies = [] }) {
   const [posts, setPosts] = useState([]);
   const [content, setContent] = useState('');
+  const [selectedMovieId, setSelectedMovieId] = useState('');
+  const [posting, setPosting] = useState(false);
 
   useEffect(() => {
     fetchPosts();
@@ -24,42 +26,134 @@ export default function NewsFeed({ user, profile }) {
     e.preventDefault();
     if (!content.trim()) return;
 
+    setPosting(true);
     const displayName =
       profile?.display_name ||
       user?.user_metadata?.display_name ||
       user?.email?.split('@')[0];
 
+    const username =
+      profile?.username || user?.user_metadata?.username || displayName;
+
+    const chosenMovie = movies.find((m) => String(m.id) === String(selectedMovieId));
+
     const { error } = await supabase.from('posts').insert({
       user_id: user.id,
-      user_email: displayName,
+      user_email: `@${username}`,
       user_avatar: profile?.avatar_url || null,
       content: content.trim(),
+      tmdb_movie_id: chosenMovie ? chosenMovie.id : null,
+      movie_title: chosenMovie ? chosenMovie.title : null,
+      movie_poster: chosenMovie ? chosenMovie.poster : null,
     });
+
+    setPosting(false);
 
     if (error) alert(error.message);
     else {
       setContent('');
+      setSelectedMovieId('');
       fetchPosts();
     }
   }
 
+  // Showcase people like the reference image (@howard, @robin floating pills)
+  const showcasePeople = profiles.slice(0, 4);
+  const showcaseMovies = movies.slice(0, 4);
+
   return (
-    <section className="panel-section">
-      <div className="section-header">
-        <h2>Movie Feed</h2>
+    <section className="panel-section feed-section">
+      {/* Reference-inspired Community Showcase Hero */}
+      <div className="feed-showcase-banner">
+        <div className="feed-showcase-copy">
+          <span className="feed-eyebrow">E-COMMERCE & COMMUNITY</span>
+          <h2>
+            Showcase, share, &amp; discover films
+            <br />
+            <span>across our community.</span>
+          </h2>
+          <p>
+            Dynamic movie lovers where diaries and reviews merge. Post recommendations,
+            attach a poster, and connect with mutual followers.
+          </p>
+        </div>
+
+        <div className="feed-floating-collage">
+          {(showcaseMovies.length > 0
+            ? showcaseMovies
+            : [1, 2, 3].map((i) => ({ id: i, title: `Film ${i}` }))
+          ).map((m, idx) => {
+            const person = showcasePeople[idx];
+            const tag = person
+              ? `@${person.username || person.display_name || 'member'}`
+              : `@filmfan${idx + 1}`;
+
+            return (
+              <motion.div
+                key={m.id || idx}
+                className={`collage-card collage-card-${idx + 1}`}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.08 }}
+                whileHover={{ y: -6, scale: 1.04 }}
+              >
+                <span className="floating-handle">{tag}</span>
+                {m.poster ? (
+                  <img src={m.poster} alt={m.title} />
+                ) : (
+                  <div className="collage-card-gradient" />
+                )}
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="section-header" style={{ marginTop: 22 }}>
+        <h2>Community Feed</h2>
         <span className="count-badge">{posts.length} posts</span>
       </div>
 
-      <form className="feed-box" onSubmit={createPost}>
-        <textarea
-          placeholder="Share a movie thought, review, or recommendation..."
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-        />
-        <div className="feed-submit-row">
-          <button type="submit" className="primary-btn">
+      {/* Rich Composer */}
+      <form className="feed-box feed-composer-rich" onSubmit={createPost}>
+        <div className="composer-top">
+          {profile?.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt="Me"
+              className="review-avatar"
+            />
+          ) : (
+            <div className="review-avatar-fallback">
+              {(profile?.display_name || user?.email || 'U')?.[0]?.toUpperCase()}
+            </div>
+          )}
+          <textarea
+            placeholder="Share a movie thought, review, or recommendation..."
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+          />
+        </div>
+
+        <div className="composer-bottom">
+          <div className="composer-movie-picker">
+            <Film size={14} />
+            <select
+              value={selectedMovieId}
+              onChange={(e) => setSelectedMovieId(e.target.value)}
+            >
+              <option value="">Attach a movie poster (optional)</option>
+              {movies.slice(0, 12).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.title} ({m.releaseDate?.slice(0, 4) || 'N/A'})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button type="submit" className="primary-btn" disabled={posting}>
             <Send size={14} />
-            Post
+            {posting ? 'Posting...' : 'Post'}
           </button>
         </div>
       </form>
@@ -67,33 +161,52 @@ export default function NewsFeed({ user, profile }) {
       {posts.length === 0 ? (
         <p className="empty-text">No posts yet. Be the first to share.</p>
       ) : (
-        posts.map((post) => (
-          <motion.div
-            key={post.id}
-            className="post-card"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <div className="post-header">
-              <div className="review-user">
-                {post.user_avatar ? (
-                  <img
-                    src={post.user_avatar}
-                    alt={post.user_email}
-                    className="review-avatar"
-                  />
-                ) : (
-                  <div className="review-avatar-fallback">
-                    {post.user_email?.[0]?.toUpperCase() || 'U'}
+        <div className="rich-feed-list">
+          {posts.map((post, index) => {
+            const accent = ['crimson', 'amber', 'blue', 'emerald'][index % 4];
+            return (
+              <motion.div
+                key={post.id}
+                className={`post-card post-card-${accent}`}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                <div className="post-header">
+                  <div className="review-user">
+                    {post.user_avatar ? (
+                      <img
+                        src={post.user_avatar}
+                        alt={post.user_email}
+                        className="review-avatar"
+                      />
+                    ) : (
+                      <div className="review-avatar-fallback">
+                        {post.user_email?.[0]?.toUpperCase() || 'U'}
+                      </div>
+                    )}
+                    <span className="post-handle-pill">
+                      {post.user_email?.startsWith('@')
+                        ? post.user_email
+                        : `@${post.user_email || 'member'}`}
+                    </span>
                   </div>
-                )}
-                <strong>{post.user_email || 'User'}</strong>
-              </div>
-              <span>{new Date(post.created_at).toLocaleString()}</span>
-            </div>
-            <p className="post-content">{post.content}</p>
-          </motion.div>
-        ))
+                  <span>{new Date(post.created_at).toLocaleString()}</span>
+                </div>
+
+                <div className="post-body-row">
+                  <p className="post-content">{post.content}</p>
+
+                  {post.movie_poster && (
+                    <div className="post-attached-movie">
+                      <img src={post.movie_poster} alt={post.movie_title} />
+                      <span>{post.movie_title}</span>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
       )}
     </section>
   );

@@ -438,10 +438,11 @@ function App() {
           onSelectTab={(tab) => setActiveTab(tab)}
         />
 
-        {/* Top Landing Hero — "A place to display your masterpiece." */}
+         {/* Top Landing Hero — "A place to display your masterpiece." */}
         {activeTab === 'films' && (
           <HeroShowcase
             movies={movies}
+            onOpenMovie={openMovieDetails}
             onScrollDown={() =>
               moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
             }
@@ -497,8 +498,8 @@ function App() {
               <DiarySection logs={myLogs} onDeleteLog={deleteLog} />
             )}
 
-            {user && activeTab === 'feed' && (
-              <NewsFeed user={user} profile={profile} />
+                        {user && activeTab === 'feed' && (
+              <NewsFeed user={user} profile={profile} profiles={profiles} movies={movies} />
             )}
 
             {user && (activeTab === 'people' || activeTab === 'messages') && (

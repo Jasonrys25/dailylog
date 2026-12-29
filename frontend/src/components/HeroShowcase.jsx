@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowDown } from 'lucide-react';
 
-export default function HeroShowcase({ movies, onScrollDown, onOpenLog }) {
+export default function HeroShowcase({ movies, onScrollDown, onOpenLog, onOpenMovie }) {
   const featured = movies.slice(0, 5);
   const rotations = [-14, -7, 0, 7, 14];
   const offsets = [22, 8, 0, 8, 22];
@@ -32,6 +32,16 @@ export default function HeroShowcase({ movies, onScrollDown, onOpenLog }) {
           <motion.div
             key={movie.id || idx}
             className="hero-fan-card"
+            role="button"
+            tabIndex={0}
+            title={`Open ${movie.title}`}
+            onClick={() => onOpenMovie?.(movie.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenMovie?.(movie.id);
+              }
+            }}
             style={{
               zIndex: 10 - Math.abs(2 - idx),
               marginLeft: idx === 0 ? 0 : -28,
@@ -49,6 +59,7 @@ export default function HeroShowcase({ movies, onScrollDown, onOpenLog }) {
               y: -14,
               zIndex: 30,
             }}
+            whileTap={{ scale: 0.98 }}
           >
             {movie.poster ? (
               <img src={movie.poster} alt={movie.title} />
