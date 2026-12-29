@@ -56,6 +56,7 @@ function App() {
   const [selectedGenres, setSelectedGenres] = useState([]);
   const [selectedYear, setSelectedYear] = useState(null);
   const [selectedDecade, setSelectedDecade] = useState(null);
+  const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'rating'
 
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [isDiscoverMode, setIsDiscoverMode] = useState(false);
@@ -93,7 +94,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    fetchPopularMovies(1, false);
+    fetchPopularMovies(1, false, sortBy);
     fetchGenres();
   }, []);
 
@@ -117,7 +118,6 @@ function App() {
     }
   }, [user]);
 
-  // Infinite scroll observer
   useEffect(() => {
     const el = loadMoreRef.current;
     if (!el) return;
@@ -129,7 +129,8 @@ function App() {
           page < totalPages &&
           !loading &&
           !loadingMore &&
-          activeTab === 'films'
+          activeTab === 'films' &&
+          !isSearchMode
         ) {
           loadNextPage();
         }
@@ -139,7 +140,19 @@ function App() {
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [page, totalPages, loading, loadingMore, activeTab, selectedGenres, selectedYear, selectedDecade, isSearchMode, isDiscoverMode]);
+  }, [
+    page,
+    totalPages,
+    loading,
+    loadingMore,
+    activeTab,
+    selectedGenres,
+    selectedYear,
+    selectedDecade,
+    sortBy,
+    isSearchMode,
+    isDiscoverMode,
+  ]);
 
   function promptAuth(mode = 'signup', msg = '') {
     setAuthMode(mode);
@@ -231,7 +244,7 @@ function App() {
     }
   }
 
-  async function fetchPopularMovies(pageNum = 1, append = false) {
+  async function fetchPopularMovies(pageNum = 1, append = false, sortMode = sortBy) {
     if (append) setLoadingMore(true);
     else setLoading(true);
 
@@ -242,7 +255,7 @@ function App() {
 
     try {
       const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/movies/popular?page=${pageNum}`
+        `${import.meta.env.VITE_API_URL}/api/movies/popular?page=${pageNum}&sort=${sortMode}`
       );
       const data = await res.json();
       const next = data.results || [];
@@ -264,6 +277,7 @@ function App() {
     genreIds,
     yearVal,
     decadeVal,
+    sortMode,
     pageNum = 1,
     append = false
   ) {
@@ -278,6 +292,7 @@ function App() {
     try {
       const params = new URLSearchParams();
       params.append('page', String(pageNum));
+      params.append('sort', sortMode || 'popular');
 
       if (genreIds && genreIds.length > 0) {
         params.append('genres', genreIds.join(','));
@@ -311,16 +326,38 @@ function App() {
     }
   }
 
+  function runFilterQuery(
+    nextGenres = selectedGenres,
+    nextYear = selectedYear,
+    nextDecade = selectedDecade,
+    nextSort = sortBy
+  ) {
+    const hasGenre = nextGenres.length > 0;
+    const hasYear = Boolean(nextYear);
+    const hasDecade = Boolean(nextDecade);
+
+    if (!hasGenre && !hasYear && !hasDecade) {
+      fetchPopularMovies(1, false, nextSort);
+    } else {
+      fetchDiscoverMovies(nextGenres, nextYear, nextDecade, nextSort, 1, false);
+    }
+  }
+
   function loadNextPage() {
     const nextPage = page + 1;
-    if (nextPage > totalPages) return;
-
-    if (isSearchMode) return;
+    if (nextPage > totalPages || isSearchMode) return;
 
     if (isDiscoverMode) {
-      fetchDiscoverMovies(selectedGenres, selectedYear, selectedDecade, nextPage, true);
+      fetchDiscoverMovies(
+        selectedGenres,
+        selectedYear,
+        selectedDecade,
+        sortBy,
+        nextPage,
+        true
+      );
     } else {
-      fetchPopularMovies(nextPage, true);
+      fetchPopularMovies(nextPage, true, sortBy);
     }
   }
 
@@ -330,44 +367,38 @@ function App() {
       : [...selectedGenres, genreId];
 
     setSelectedGenres(nextGenres);
-
-    if (nextGenres.length === 0 && !selectedYear && !selectedDecade) {
-      fetchPopularMovies(1, false);
-    } else {
-      fetchDiscoverMovies(nextGenres, selectedYear, selectedDecade, 1, false);
-    }
+    runFilterQuery(nextGenres, selectedYear, selectedDecade, sortBy);
   }
 
   function handleClearGenres() {
     setSelectedGenres([]);
-    if (!selectedYear && !selectedDecade) {
-      fetchPopularMovies(1, false);
-    } else {
-      fetchDiscoverMovies([], selectedYear, selectedDecade, 1, false);
-    }
+    runFilterQuery([], selectedYear, selectedDecade, sortBy);
   }
 
   function handleSelectYear(yearVal) {
     const nextYear = yearVal === null ? null : yearVal;
     setSelectedYear(nextYear);
-
-    if (selectedGenres.length === 0 && !nextYear && !selectedDecade) {
-      fetchPopularMovies(1, false);
-    } else {
-      fetchDiscoverMovies(selectedGenres, nextYear, selectedDecade, 1, false);
-    }
+    runFilterQuery(selectedGenres, nextYear, selectedDecade, sortBy);
   }
 
   function handleSelectDecade(decadeVal) {
     const nextDecade = decadeVal === null ? null : decadeVal;
     setSelectedDecade(nextDecade);
     setSelectedYear(null);
+    runFilterQuery(selectedGenres, null, nextDecade, sortBy);
+  }
 
-    if (selectedGenres.length === 0 && !nextDecade) {
-      fetchPopularMovies(1, false);
-    } else {
-      fetchDiscoverMovies(selectedGenres, null, nextDecade, 1, false);
-    }
+  function handleSelectSort(nextSort) {
+    setSortBy(nextSort);
+    runFilterQuery(selectedGenres, selectedYear, selectedDecade, nextSort);
+  }
+
+  function handleResetAll() {
+    setSelectedGenres([]);
+    setSelectedYear(null);
+    setSelectedDecade(null);
+    setSortBy('popular');
+    fetchPopularMovies(1, false, 'popular');
   }
 
   async function searchMovies(e) {
@@ -377,7 +408,9 @@ function App() {
       return promptAuth('login', 'Sign in or Sign Up to search movies.');
     }
 
-    if (!query.trim()) return fetchPopularMovies(1, false);
+    if (!query.trim()) {
+      return runFilterQuery(selectedGenres, selectedYear, selectedDecade, sortBy);
+    }
 
     setLoading(true);
     setIsSearchMode(true);
@@ -626,15 +659,18 @@ function App() {
   });
 
   const selectedGenreNames = selectedGenres.map((id) => genreMap[id]).filter(Boolean);
-
   const decadeLabel = selectedDecade ? `${selectedDecade}s` : null;
+
+  const sortLabel = sortBy === 'rating' ? 'Highest Rated' : 'Most Popular';
 
   const gridHeading = isSearchMode
     ? 'Search Results'
     : isDiscoverMode
     ? `${selectedGenreNames.length > 0 ? selectedGenreNames.join(' + ') : 'All Genres'} ${
         selectedYear ? `(${selectedYear})` : decadeLabel ? `(${decadeLabel})` : ''
-      }`.trim()
+      } — ${sortLabel}`.trim()
+    : sortBy === 'rating'
+    ? 'Highest Rated Movies (All Time)'
     : 'Popular Today (Live)';
 
   return (
@@ -675,38 +711,34 @@ function App() {
           />
         )}
 
-        <div className="main-layout" ref={moviesSectionRef}>
+        <div
+          className={user ? 'main-layout has-right-sidebar' : 'main-layout'}
+          ref={moviesSectionRef}
+        >
+          {activeTab === 'films' && (
+            <GenreFilter
+              genres={genres}
+              selectedGenres={selectedGenres}
+              selectedYear={selectedYear}
+              selectedDecade={selectedDecade}
+              sortBy={sortBy}
+              onToggleGenre={handleToggleGenre}
+              onClearGenres={handleClearGenres}
+              onSelectYear={handleSelectYear}
+              onSelectDecade={handleSelectDecade}
+              onSelectSort={handleSelectSort}
+              onResetAll={handleResetAll}
+            />
+          )}
+
           <div className="main-column">
             {activeTab === 'films' && (
               <>
-                <GenreFilter
-                  genres={genres}
-                  selectedGenres={selectedGenres}
-                  selectedYear={selectedYear}
-                  selectedDecade={selectedDecade}
-                  onToggleGenre={handleToggleGenre}
-                  onClearGenres={handleClearGenres}
-                  onSelectYear={handleSelectYear}
-                  onSelectDecade={handleSelectDecade}
-                />
-
                 <div className="section-header">
                   <h2>{gridHeading}</h2>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span className="count-badge">
-                      {totalResults > 0 ? `${totalResults} movies` : ''}
-                    </span>
-                    {(isDiscoverMode || isSearchMode) && (
-                      <button
-                        type="button"
-                        className="secondary"
-                        style={{ padding: '4px 10px', fontSize: 11 }}
-                        onClick={() => fetchPopularMovies(1, false)}
-                      >
-                        Reset
-                      </button>
-                    )}
-                  </div>
+                  <span className="count-badge">
+                    {totalResults > 0 ? `${totalResults} movies` : ''}
+                  </span>
                 </div>
 
                 {loading && <p className="empty-text">Loading movies...</p>}
@@ -741,7 +773,6 @@ function App() {
                   </AnimatePresence>
                 </motion.div>
 
-                {/* Infinite Scroll Sentinel + Load More Button */}
                 {!loading && !isSearchMode && movies.length > 0 && (
                   <div className="load-more-zone" ref={loadMoreRef}>
                     {page < totalPages ? (

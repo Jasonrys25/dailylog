@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Filter, Calendar } from 'lucide-react';
+import { Filter, Calendar, Flame, Star, RotateCcw } from 'lucide-react';
 
 const FALLBACK_GENRES = [
   { id: 28, name: 'Action' },
@@ -39,7 +39,6 @@ const DECADES = [
   { label: 'Pre-1920', value: 'pre-1920' },
 ];
 
-// Generate years from 2026 down to 1900
 const ALL_YEARS = Array.from({ length: 2026 - 1900 + 1 }, (_, i) => 2026 - i);
 
 export default function GenreFilter({
@@ -47,42 +46,84 @@ export default function GenreFilter({
   selectedGenres = [],
   selectedYear,
   selectedDecade,
+  sortBy = 'popular',
   onToggleGenre,
   onClearGenres,
   onSelectYear,
   onSelectDecade,
+  onSelectSort,
+  onResetAll,
 }) {
   const displayGenres = genres.length > 0 ? genres : FALLBACK_GENRES;
+  const hasAnyFilter =
+    selectedGenres.length > 0 || Boolean(selectedYear) || Boolean(selectedDecade) || sortBy !== 'popular';
 
   return (
-    <motion.div
-      className="genre-filter-panel"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+    <motion.aside
+      className="filter-sidebar"
+      initial={{ opacity: 0, x: -12 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.25 }}
     >
-      {/* Genres */}
-      <div className="genre-filter-row">
-        <div className="genre-filter-label">
+      <div className="filter-sidebar-header">
+        <div className="filter-sidebar-title">
           <Filter size={14} />
-          <span>Genres</span>
+          <span>Discover Filters</span>
         </div>
-
-        <div className="genre-pills-wrap">
+        {hasAnyFilter && (
           <button
             type="button"
-            className={selectedGenres.length === 0 ? 'genre-chip active' : 'genre-chip'}
+            className="filter-reset-link"
+            onClick={onResetAll}
+            title="Reset all filters"
+          >
+            <RotateCcw size={12} />
+            Reset
+          </button>
+        )}
+      </div>
+
+      {/* Sort Order */}
+      <div className="filter-block">
+        <div className="filter-block-label">Sort By</div>
+        <div className="sort-toggle-group">
+          <button
+            type="button"
+            className={sortBy === 'popular' ? 'sort-pill active' : 'sort-pill'}
+            onClick={() => onSelectSort('popular')}
+          >
+            <Flame size={13} />
+            Most Popular
+          </button>
+          <button
+            type="button"
+            className={sortBy === 'rating' ? 'sort-pill active' : 'sort-pill'}
+            onClick={() => onSelectSort('rating')}
+          >
+            <Star size={13} />
+            Highest Rated
+          </button>
+        </div>
+      </div>
+
+      {/* Genres */}
+      <div className="filter-block">
+        <div className="filter-block-label">Genres (multi-select)</div>
+        <div className="sidebar-chip-wrap">
+          <button
+            type="button"
+            className={selectedGenres.length === 0 ? 'side-chip active' : 'side-chip'}
             onClick={onClearGenres}
           >
             All
           </button>
-
           {displayGenres.map((g) => {
-            const isSelected = selectedGenres.includes(g.id);
+            const active = selectedGenres.includes(g.id);
             return (
               <button
                 key={g.id}
                 type="button"
-                className={isSelected ? 'genre-chip active' : 'genre-chip'}
+                className={active ? 'side-chip active' : 'side-chip'}
                 onClick={() => onToggleGenre(g.id)}
               >
                 {g.name}
@@ -92,14 +133,13 @@ export default function GenreFilter({
         </div>
       </div>
 
-      {/* Decades */}
-      <div className="genre-filter-row year-row">
-        <div className="genre-filter-label">
-          <Calendar size={14} />
-          <span>Decade</span>
+      {/* Decade */}
+      <div className="filter-block">
+        <div className="filter-block-label">
+          <Calendar size={13} />
+          Decade
         </div>
-
-        <div className="year-pills-wrap">
+        <div className="sidebar-chip-wrap">
           {DECADES.map((d) => {
             const active =
               d.value === null
@@ -110,7 +150,7 @@ export default function GenreFilter({
               <button
                 key={d.label}
                 type="button"
-                className={active ? 'year-chip active' : 'year-chip'}
+                className={active ? 'side-chip active' : 'side-chip'}
                 onClick={() => onSelectDecade(d.value)}
               >
                 {d.label}
@@ -120,37 +160,32 @@ export default function GenreFilter({
         </div>
       </div>
 
-      {/* Specific Year (scrollable 1900–2026) */}
-      <div className="genre-filter-row year-row">
-        <div className="genre-filter-label">
-          <Calendar size={14} />
-          <span>Year</span>
+      {/* Specific Year (1900-2026 scrollable) */}
+      <div className="filter-block">
+        <div className="filter-block-label">
+          <Calendar size={13} />
+          Year (1900–2026)
         </div>
-
-        <div className="year-pills-wrap year-scroll-row">
+        <div className="sidebar-year-scroll">
           <button
             type="button"
-            className={!selectedYear ? 'year-chip active' : 'year-chip'}
+            className={!selectedYear ? 'side-chip active' : 'side-chip'}
             onClick={() => onSelectYear(null)}
           >
             All Years
           </button>
-
-          {ALL_YEARS.map((y) => {
-            const active = String(selectedYear) === String(y);
-            return (
-              <button
-                key={y}
-                type="button"
-                className={active ? 'year-chip active' : 'year-chip'}
-                onClick={() => onSelectYear(y)}
-              >
-                {y}
-              </button>
-            );
-          })}
+          {ALL_YEARS.map((y) => (
+            <button
+              key={y}
+              type="button"
+              className={String(selectedYear) === String(y) ? 'side-chip active' : 'side-chip'}
+              onClick={() => onSelectYear(y)}
+            >
+              {y}
+            </button>
+          ))}
         </div>
       </div>
-    </motion.div>
+    </motion.aside>
   );
 }

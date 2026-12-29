@@ -20,13 +20,38 @@ function formatMovie(movie) {
   };
 }
 
-// 1. Popular today (live)
+// 1. Popular today (live) — or Highest Rated across all movies if sort=rating
 router.get("/popular", async (req, res) => {
   try {
     const page = Number(req.query.page) || 1;
+    const sort = (req.query.sort || "popular").toLowerCase();
+
+    if (sort === "rating") {
+      const params = new URLSearchParams({
+        api_key: process.env.TMDB_API_KEY,
+        language: "en-US",
+        sort_by: "vote_average.desc",
+        "vote_count.gte": "500",
+        include_adult: "false",
+        page: String(page),
+      });
+
+      const url = `${TMDB_BASE}/discover/movie?${params.toString()}`;
+      const response = await fetch(url);
+      const data = await response.json();
+
+      return res.json({
+        results: (data.results || []).map(formatMovie),
+        page: data.page || page,
+        totalPages: Math.min(data.total_pages || 1, 500),
+        totalResults: data.total_results || 0,
+      });
+    }
+
     const url = `${TMDB_BASE}/trending/movie/day?api_key=${process.env.TMDB_API_KEY}&page=${page}`;
     const response = await fetch(url);
     const data = await response.json();
+
     res.json({
       results: (data.results || []).map(formatMovie),
       page: data.page || page,
@@ -52,19 +77,28 @@ router.get("/genres", async (req, res) => {
   }
 });
 
-// 3. Discover by multi-genre (AND), exact year, decade range, or all years + pagination
+// 3. Discover by multi-genre (AND), exact year, decade, sort (popular/rating), and pagination
 router.get("/discover", async (req, res) => {
   try {
-    const { genres, year, decade, startYear, endYear } = req.query;
+    const { genres, year, decade, sort } = req.query;
     const page = Number(req.query.page) || 1;
+    const sortMode = (sort || "popular").toLowerCase();
 
     const params = new URLSearchParams({
       api_key: process.env.TMDB_API_KEY,
       language: "en-US",
-      sort_by: "popularity.desc",
       include_adult: "false",
       page: String(page),
     });
+
+    if (sortMode === "rating") {
+      params.append("sort_by", "vote_average.desc");
+      // Lower threshold for older years so real classics still show up
+      const numericYear = Number(year) || Number(decade) || 2025;
+      params.append("vote_count.gte", numericYear < 1970 ? "25" : "120");
+    } else {
+      params.append("sort_by", "popularity.desc");
+    }
 
     // Comma-separated IDs = AND match (e.g. 28,35 = Action AND Comedy)
     if (genres && genres.trim()) {
@@ -73,9 +107,6 @@ router.get("/discover", async (req, res) => {
 
     if (year && year.trim()) {
       params.append("primary_release_year", year.trim());
-    } else if (startYear || endYear) {
-      if (startYear) params.append("primary_release_date.gte", `${startYear}-01-01`);
-      if (endYear) params.append("primary_release_date.lte", `${endYear}-12-31`);
     } else if (decade && decade.trim()) {
       const dec = decade.trim().toLowerCase();
       if (dec === "pre-1920") {
