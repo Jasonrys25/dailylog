@@ -8,19 +8,23 @@ import {
   MessageSquare,
   Users,
   MessageCircle,
+  Search,
 } from 'lucide-react';
 
 export default function TopBar({
   user,
   profile,
+  activeTab,
   unreadCount,
+  query,
+  setQuery,
+  onSearch,
   onSignOut,
   onOpenProfile,
   onOpenAuth,
   onOpenWatchlist,
   onOpenLog,
   onSelectTab,
-  activeTab,
 }) {
   const displayName =
     profile?.display_name ||
@@ -68,7 +72,7 @@ export default function TopBar({
                 className={isActive ? 'nav-link active' : 'nav-link'}
                 onClick={() => onSelectTab?.(item.id)}
               >
-                <Icon size={15} />
+                <Icon size={14} />
                 {item.label}
                 {item.badge > 0 && <span className="nav-badge">{item.badge}</span>}
               </button>
@@ -85,7 +89,7 @@ export default function TopBar({
               className="pill-btn secondary"
               onClick={onOpenWatchlist}
             >
-              <Bookmark size={16} />
+              <Bookmark size={15} />
               Watchlist
             </button>
             <button
@@ -98,6 +102,18 @@ export default function TopBar({
           </div>
         ) : (
           <>
+            {/* Integrated Search right next to + LOG */}
+            <form className="top-search-form" onSubmit={onSearch}>
+              <Search size={14} className="top-search-icon" />
+              <input
+                type="text"
+                placeholder="Search movies..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="top-search-input"
+              />
+            </form>
+
             <button type="button" className="log-btn" onClick={onOpenLog}>
               <Plus size={15} />
               Log
