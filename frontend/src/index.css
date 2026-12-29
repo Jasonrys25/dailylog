@@ -1,11 +1,6 @@
 :root {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  color-scheme: light;
-  --navy: #102C40;
-  --navy-dark: #0B1F2E;
-  --cloud: #F7FAFC;
-  --lime: #DBFF00;
-  --slate: #4A6579;
+  color-scheme: dark;
 }
 
 * {
@@ -21,6 +16,6 @@ body,
   max-width: 100%;
   min-height: 100vh;
   text-align: left;
-  background: #102C40;
+  background: #0a1d2e;
   color: #F7FAFC;
 }
