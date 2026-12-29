@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Send, Film } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Send,
+  Film,
+  Heart,
+  MessageCircle,
+  Pencil,
+  Trash2,
+  Check,
+  X,
+} from 'lucide-react';
 import { supabase } from '../supabaseClient';
 
 function getCleanName(post, profiles, currentUser, profile) {
@@ -26,8 +35,29 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
   const [selectedMovieId, setSelectedMovieId] = useState('');
   const [posting, setPosting] = useState(false);
 
+  const [reactions, setReactions] = useState([]);
+  const [replies, setReplies] = useState([]);
+
+  const [editingPostId, setEditingPostId] = useState(null);
+  const [editContent, setEditContent] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [openRepliesPostId, setOpenRepliesPostId] = useState(null);
+  const [replyTextMap, setReplyTextMap] = useState({});
+
+  const myDisplayName =
+    profile?.display_name ||
+    profile?.username ||
+    user?.user_metadata?.display_name ||
+    user?.email?.split('@')[0] ||
+    'Member';
+
+  const myAvatar = profile?.avatar_url || null;
+
   useEffect(() => {
     fetchPosts();
+    fetchReactions();
+    fetchReplies();
   }, []);
 
   async function fetchPosts() {
@@ -35,8 +65,23 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
       .from('posts')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(30);
+      .limit(40);
     if (!error) setPosts(data || []);
+  }
+
+  async function fetchReactions() {
+    const { data, error } = await supabase
+      .from('post_reactions')
+      .select('*');
+    if (!error) setReactions(data || []);
+  }
+
+  async function fetchReplies() {
+    const { data, error } = await supabase
+      .from('post_replies')
+      .select('*')
+      .order('created_at', { ascending: true });
+    if (!error) setReplies(data || []);
   }
 
   async function createPost(e) {
@@ -44,18 +89,12 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
     if (!content.trim()) return;
 
     setPosting(true);
-    const displayName =
-      profile?.display_name ||
-      profile?.username ||
-      user?.user_metadata?.display_name ||
-      user?.email?.split('@')[0];
-
     const chosenMovie = movies.find((m) => String(m.id) === String(selectedMovieId));
 
     const { error } = await supabase.from('posts').insert({
       user_id: user.id,
-      user_email: displayName,
-      user_avatar: profile?.avatar_url || null,
+      user_email: myDisplayName,
+      user_avatar: myAvatar,
       content: content.trim(),
       tmdb_movie_id: chosenMovie ? chosenMovie.id : null,
       movie_title: chosenMovie ? chosenMovie.title : null,
@@ -72,15 +111,108 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
     }
   }
 
-  const showcaseMovies = movies.slice(0, 4);
+  function startEditPost(post) {
+    setEditingPostId(post.id);
+    setEditContent(post.content || '');
+  }
 
+  async function saveEditPost(postId) {
+    if (!editContent.trim()) return;
+    setSavingEdit(true);
+
+    const { error } = await supabase
+      .from('posts')
+      .update({
+        content: editContent.trim(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', postId)
+      .eq('user_id', user.id);
+
+    setSavingEdit(false);
+
+    if (error) {
+      alert(error.message);
+    } else {
+      setEditingPostId(null);
+      setEditContent('');
+      fetchPosts();
+    }
+  }
+
+  async function deletePost(postId) {
+    if (!window.confirm('Delete this post?')) return;
+
+    const { error } = await supabase
+      .from('posts')
+      .delete()
+      .eq('id', postId)
+      .eq('user_id', user.id);
+
+    if (error) alert(error.message);
+    else fetchPosts();
+  }
+
+  async function toggleReaction(postId) {
+    const existing = reactions.find(
+      (r) => r.post_id === postId && r.user_id === user.id
+    );
+
+    if (existing) {
+      const { error } = await supabase
+        .from('post_reactions')
+        .delete()
+        .eq('id', existing.id);
+      if (error) alert(error.message);
+    } else {
+      const { error } = await supabase.from('post_reactions').insert({
+        post_id: postId,
+        user_id: user.id,
+      });
+      if (error) alert(error.message);
+    }
+    fetchReactions();
+  }
+
+  async function submitReply(postId, e) {
+    e.preventDefault();
+    const text = (replyTextMap[postId] || '').trim();
+    if (!text) return;
+
+    const { error } = await supabase.from('post_replies').insert({
+      post_id: postId,
+      user_id: user.id,
+      user_name: myDisplayName,
+      user_avatar: myAvatar,
+      content: text,
+    });
+
+    if (error) {
+      alert(error.message);
+    } else {
+      setReplyTextMap((prev) => ({ ...prev, [postId]: '' }));
+      fetchReplies();
+    }
+  }
+
+  async function deleteReply(replyId) {
+    const { error } = await supabase
+      .from('post_replies')
+      .delete()
+      .eq('id', replyId)
+      .eq('user_id', user.id);
+    if (error) alert(error.message);
+    else fetchReplies();
+  }
+
+  const showcaseMovies = movies.slice(0, 4);
   const dominoRotations = [-11, 8, -6, 10];
   const dominoX = [-66, -18, 30, 78];
   const dominoY = [-42, -12, 14, 36];
 
   return (
     <section className="panel-section feed-section">
-      {/* Film Community Showcase with Domino Cascade (No @ tags) */}
+      {/* Community Showcase with Domino Posters */}
       <div className="feed-showcase-banner">
         <div className="feed-showcase-copy">
           <span className="feed-eyebrow">FILM COMMUNITY &amp; DIARIES</span>
@@ -147,11 +279,11 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
       {/* Composer */}
       <form className="feed-box" onSubmit={createPost}>
         <div className="composer-top">
-          {profile?.avatar_url ? (
-            <img src={profile.avatar_url} alt="Me" className="post-profile-avatar" />
+          {myAvatar ? (
+            <img src={myAvatar} alt="Me" className="post-profile-avatar" />
           ) : (
             <div className="post-profile-avatar-fallback">
-              {(profile?.display_name || user?.email || 'U')?.[0]?.toUpperCase()}
+              {myDisplayName?.[0]?.toUpperCase() || 'U'}
             </div>
           )}
           <textarea
@@ -169,7 +301,7 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
               onChange={(e) => setSelectedMovieId(e.target.value)}
             >
               <option value="">Attach a movie poster (optional)</option>
-              {movies.slice(0, 12).map((m) => (
+              {movies.slice(0, 15).map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.title} ({m.releaseDate?.slice(0, 4) || 'N/A'})
                 </option>
@@ -177,7 +309,7 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
             </select>
           </div>
 
-          <button type="submit" className="bw-post-btn" disabled={posting}>
+          <button type="submit" className="primary-btn" disabled={posting}>
             <Send size={14} />
             {posting ? 'Posting...' : 'Post'}
           </button>
@@ -193,10 +325,19 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
             const matchedProfile = profiles.find((p) => p.id === post.user_id);
             const avatarUrl = post.user_avatar || matchedProfile?.avatar_url;
 
+            const isOwner = post.user_id === user.id;
+            const isEditing = editingPostId === post.id;
+
+            const postReactions = reactions.filter((r) => r.post_id === post.id);
+            const reactedByMe = postReactions.some((r) => r.user_id === user.id);
+
+            const postReplies = replies.filter((r) => r.post_id === post.id);
+            const showReplies = openRepliesPostId === post.id;
+
             return (
               <motion.div
                 key={post.id}
-                className="post-card bw-post"
+                className="bw-post"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
               >
@@ -217,21 +358,176 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
                       <strong className="bw-author-name">{authorName}</strong>
                       <span className="bw-post-time">
                         {new Date(post.created_at).toLocaleString()}
+                        {post.updated_at &&
+                          post.updated_at !== post.created_at &&
+                          ' • edited'}
                       </span>
                     </div>
                   </div>
-                </div>
 
-                <div className="bw-post-body">
-                  <p className="post-content">{post.content}</p>
-
-                  {post.movie_poster && (
-                    <div className="post-attached-movie bw-movie-chip">
-                      <img src={post.movie_poster} alt={post.movie_title} />
-                      <span>{post.movie_title}</span>
+                  {isOwner && !isEditing && (
+                    <div className="post-owner-actions">
+                      <button
+                        type="button"
+                        className="post-icon-action"
+                        onClick={() => startEditPost(post)}
+                        title="Edit post"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="post-icon-action danger"
+                        onClick={() => deletePost(post.id)}
+                        title="Delete post"
+                      >
+                        <Trash2 size={13} />
+                      </button>
                     </div>
                   )}
                 </div>
+
+                {isEditing ? (
+                  <div className="post-edit-box">
+                    <textarea
+                      value={editContent}
+                      onChange={(e) => setEditContent(e.target.value)}
+                    />
+                    <div className="post-edit-buttons">
+                      <button
+                        type="button"
+                        className="primary-btn"
+                        disabled={savingEdit}
+                        onClick={() => saveEditPost(post.id)}
+                      >
+                        <Check size={13} />
+                        {savingEdit ? 'Saving...' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => setEditingPostId(null)}
+                      >
+                        <X size={13} />
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bw-post-body">
+                    <p className="post-content">{post.content}</p>
+
+                    {post.movie_poster && (
+                      <div className="post-attached-movie bw-movie-chip">
+                        <img src={post.movie_poster} alt={post.movie_title} />
+                        <span>{post.movie_title}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Reactions & Replies Bar */}
+                <div className="post-footer-bar">
+                  <button
+                    type="button"
+                    className={
+                      reactedByMe ? 'post-react-btn active' : 'post-react-btn'
+                    }
+                    onClick={() => toggleReaction(post.id)}
+                  >
+                    <Heart size={14} />
+                    {postReactions.length > 0 ? postReactions.length : 'Like'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="post-react-btn"
+                    onClick={() =>
+                      setOpenRepliesPostId(
+                        openRepliesPostId === post.id ? null : post.id
+                      )
+                    }
+                  >
+                    <MessageCircle size={14} />
+                    {postReplies.length > 0
+                      ? `${postReplies.length} ${
+                          postReplies.length === 1 ? 'Reply' : 'Replies'
+                        }`
+                      : 'Reply'}
+                  </button>
+                </div>
+
+                {/* Replies Thread */}
+                <AnimatePresence>
+                  {showReplies && (
+                    <motion.div
+                      className="post-replies-drawer"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                    >
+                      {postReplies.length > 0 && (
+                        <div className="replies-list">
+                          {postReplies.map((rep) => (
+                            <div key={rep.id} className="reply-item">
+                              {rep.user_avatar ? (
+                                <img
+                                  src={rep.user_avatar}
+                                  alt={rep.user_name}
+                                  className="reply-avatar"
+                                />
+                              ) : (
+                                <div className="reply-avatar-fallback">
+                                  {(rep.user_name || 'U')?.[0]?.toUpperCase()}
+                                </div>
+                              )}
+                              <div className="reply-body">
+                                <div className="reply-meta">
+                                  <strong>{rep.user_name || 'Member'}</strong>
+                                  <span>
+                                    {new Date(rep.created_at).toLocaleString()}
+                                  </span>
+                                  {rep.user_id === user.id && (
+                                    <button
+                                      type="button"
+                                      className="reply-delete-btn"
+                                      onClick={() => deleteReply(rep.id)}
+                                      title="Delete reply"
+                                    >
+                                      <Trash2 size={11} />
+                                    </button>
+                                  )}
+                                </div>
+                                <p className="reply-text">{rep.content}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <form
+                        className="reply-form"
+                        onSubmit={(e) => submitReply(post.id, e)}
+                      >
+                        <input
+                          type="text"
+                          placeholder={`Reply to ${authorName}...`}
+                          value={replyTextMap[post.id] || ''}
+                          onChange={(e) =>
+                            setReplyTextMap((prev) => ({
+                              ...prev,
+                              [post.id]: e.target.value,
+                            }))
+                          }
+                        />
+                        <button type="submit" className="primary-btn">
+                          <Send size={13} />
+                          Send
+                        </button>
+                      </form>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             );
           })}
