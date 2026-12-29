@@ -3,6 +3,23 @@ import { motion } from 'framer-motion';
 import { Send, Film } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 
+function getCleanName(post, profiles, currentUser, profile) {
+  const matched = profiles.find((p) => p.id === post.user_id);
+  const raw =
+    matched?.display_name ||
+    matched?.username ||
+    post.user_email ||
+    'Member';
+
+  if (raw === currentUser?.email && (profile?.display_name || profile?.username)) {
+    return profile.display_name || profile.username;
+  }
+  if (raw.includes('@')) {
+    return raw.split('@')[0];
+  }
+  return raw.replace(/^@/, '');
+}
+
 export default function NewsFeed({ user, profile, profiles = [], movies = [] }) {
   const [posts, setPosts] = useState([]);
   const [content, setContent] = useState('');
@@ -29,17 +46,15 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
     setPosting(true);
     const displayName =
       profile?.display_name ||
+      profile?.username ||
       user?.user_metadata?.display_name ||
       user?.email?.split('@')[0];
-
-    const username =
-      profile?.username || user?.user_metadata?.username || displayName;
 
     const chosenMovie = movies.find((m) => String(m.id) === String(selectedMovieId));
 
     const { error } = await supabase.from('posts').insert({
       user_id: user.id,
-      user_email: `@${username}`,
+      user_email: displayName,
       user_avatar: profile?.avatar_url || null,
       content: content.trim(),
       tmdb_movie_id: chosenMovie ? chosenMovie.id : null,
@@ -57,7 +72,6 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
     }
   }
 
-  const showcasePeople = profiles.slice(0, 4);
   const showcaseMovies = movies.slice(0, 4);
 
   const dominoRotations = [-11, 8, -6, 10];
@@ -66,7 +80,7 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
 
   return (
     <section className="panel-section feed-section">
-      {/* Film Community Showcase with Domino Cascade */}
+      {/* Film Community Showcase with Domino Cascade (No @ tags) */}
       <div className="feed-showcase-banner">
         <div className="feed-showcase-copy">
           <span className="feed-eyebrow">FILM COMMUNITY &amp; DIARIES</span>
@@ -85,51 +99,43 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
           {(showcaseMovies.length > 0
             ? showcaseMovies
             : [1, 2, 3, 4].map((i) => ({ id: i, title: `Film ${i}` }))
-          ).map((m, idx) => {
-            const person = showcasePeople[idx];
-            const tag = person
-              ? `@${person.username || person.display_name || 'member'}`
-              : `@filmfan${idx + 1}`;
-
-            return (
-              <motion.div
-                key={m.id || idx}
-                className="collage-card"
-                style={{ zIndex: idx + 1 }}
-                initial={{
-                  opacity: 0,
-                  x: dominoX[idx % 4],
-                  y: dominoY[idx % 4] - 24,
-                  rotate: dominoRotations[idx % 4] - 14,
-                }}
-                animate={{
-                  opacity: 1,
-                  x: dominoX[idx % 4],
-                  y: dominoY[idx % 4],
-                  rotate: dominoRotations[idx % 4],
-                }}
-                transition={{
-                  delay: idx * 0.08,
-                  type: 'spring',
-                  stiffness: 190,
-                  damping: 18,
-                }}
-                whileHover={{
-                  scale: 1.09,
-                  rotate: 0,
-                  y: dominoY[idx % 4] - 16,
-                  zIndex: 25,
-                }}
-              >
-                <span className="floating-handle">{tag}</span>
-                {m.poster ? (
-                  <img src={m.poster} alt={m.title} />
-                ) : (
-                  <div className="collage-card-gradient" />
-                )}
-              </motion.div>
-            );
-          })}
+          ).map((m, idx) => (
+            <motion.div
+              key={m.id || idx}
+              className="collage-card"
+              style={{ zIndex: idx + 1 }}
+              initial={{
+                opacity: 0,
+                x: dominoX[idx % 4],
+                y: dominoY[idx % 4] - 24,
+                rotate: dominoRotations[idx % 4] - 14,
+              }}
+              animate={{
+                opacity: 1,
+                x: dominoX[idx % 4],
+                y: dominoY[idx % 4],
+                rotate: dominoRotations[idx % 4],
+              }}
+              transition={{
+                delay: idx * 0.08,
+                type: 'spring',
+                stiffness: 190,
+                damping: 18,
+              }}
+              whileHover={{
+                scale: 1.09,
+                rotate: 0,
+                y: dominoY[idx % 4] - 16,
+                zIndex: 25,
+              }}
+            >
+              {m.poster ? (
+                <img src={m.poster} alt={m.title} />
+              ) : (
+                <div className="collage-card-gradient" />
+              )}
+            </motion.div>
+          ))}
         </div>
       </div>
 
@@ -138,13 +144,13 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
         <span className="count-badge">{posts.length} posts</span>
       </div>
 
-      {/* Rich Composer */}
-      <form className="feed-box feed-composer-rich" onSubmit={createPost}>
+      {/* Composer */}
+      <form className="feed-box" onSubmit={createPost}>
         <div className="composer-top">
           {profile?.avatar_url ? (
-            <img src={profile.avatar_url} alt="Me" className="review-avatar" />
+            <img src={profile.avatar_url} alt="Me" className="post-profile-avatar" />
           ) : (
-            <div className="review-avatar-fallback">
+            <div className="post-profile-avatar-fallback">
               {(profile?.display_name || user?.email || 'U')?.[0]?.toUpperCase()}
             </div>
           )}
@@ -171,7 +177,7 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
             </select>
           </div>
 
-          <button type="submit" className="primary-btn" disabled={posting}>
+          <button type="submit" className="bw-post-btn" disabled={posting}>
             <Send size={14} />
             {posting ? 'Posting...' : 'Post'}
           </button>
@@ -182,42 +188,45 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
         <p className="empty-text">No posts yet. Be the first to share.</p>
       ) : (
         <div className="rich-feed-list">
-          {posts.map((post, index) => {
-            const accent = ['crimson', 'amber', 'blue', 'emerald'][index % 4];
+          {posts.map((post) => {
+            const authorName = getCleanName(post, profiles, user, profile);
+            const matchedProfile = profiles.find((p) => p.id === post.user_id);
+            const avatarUrl = post.user_avatar || matchedProfile?.avatar_url;
+
             return (
               <motion.div
                 key={post.id}
-                className={`post-card post-card-${accent}`}
-                initial={{ opacity: 0, y: 12 }}
+                className="post-card bw-post"
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
               >
-                <div className="post-header">
-                  <div className="review-user">
-                    {post.user_avatar ? (
+                <div className="bw-post-header">
+                  <div className="bw-author">
+                    {avatarUrl ? (
                       <img
-                        src={post.user_avatar}
-                        alt={post.user_email}
-                        className="review-avatar"
+                        src={avatarUrl}
+                        alt={authorName}
+                        className="post-profile-avatar"
                       />
                     ) : (
-                      <div className="review-avatar-fallback">
-                        {post.user_email?.[0]?.toUpperCase() || 'U'}
+                      <div className="post-profile-avatar-fallback">
+                        {authorName?.[0]?.toUpperCase() || 'U'}
                       </div>
                     )}
-                    <span className="post-handle-pill">
-                      {post.user_email?.startsWith('@')
-                        ? post.user_email
-                        : `@${post.user_email || 'member'}`}
-                    </span>
+                    <div className="bw-author-meta">
+                      <strong className="bw-author-name">{authorName}</strong>
+                      <span className="bw-post-time">
+                        {new Date(post.created_at).toLocaleString()}
+                      </span>
+                    </div>
                   </div>
-                  <span>{new Date(post.created_at).toLocaleString()}</span>
                 </div>
 
-                <div className="post-body-row">
+                <div className="bw-post-body">
                   <p className="post-content">{post.content}</p>
 
                   {post.movie_poster && (
-                    <div className="post-attached-movie">
+                    <div className="post-attached-movie bw-movie-chip">
                       <img src={post.movie_poster} alt={post.movie_title} />
                       <span>{post.movie_title}</span>
                     </div>
