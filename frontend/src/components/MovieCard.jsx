@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { BookmarkPlus, Heart } from 'lucide-react';
+import { BookmarkPlus, Heart, Star } from 'lucide-react';
 
 export default function MovieCard({
   movie,
@@ -13,10 +13,11 @@ export default function MovieCard({
     <motion.div
       className="movie-card"
       onClick={() => onOpenDetails(movie.id)}
-      initial={{ opacity: 0, y: 24 }}
+      initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ duration: 0.3, delay: index * 0.03 }}
+      exit={{ opacity: 0, scale: 0.92 }}
+      transition={{ duration: 0.28, delay: index * 0.025 }}
+      whileHover={{ y: -6, scale: 1.02 }}
     >
       {movie.poster ? (
         <img src={movie.poster} alt={movie.title} />
@@ -26,27 +27,35 @@ export default function MovieCard({
 
       <div className="movie-overlay">
         <h3>{movie.title}</h3>
-        <p>
-          {movie.releaseDate?.slice(0, 4) || 'N/A'} • ⭐{' '}
-          {movie.rating ? movie.rating.toFixed(1) : 'N/A'}
+        <p className="movie-meta-line">
+          <span>{movie.releaseDate?.slice(0, 4) || 'N/A'}</span>
+          <span>
+            <Star size={12} className="star-icon" />
+            {movie.rating ? movie.rating.toFixed(1) : 'N/A'}
+          </span>
         </p>
         <div className="card-actions">
           <button
+            type="button"
             className={isLiked ? 'heart-btn liked' : 'heart-btn'}
             onClick={(e) => {
               e.stopPropagation();
               onToggleLike(movie);
             }}
+            title="Like"
           >
-            <Heart size={13} style={{ verticalAlign: 'middle' }} />
+            <Heart size={13} />
           </button>
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               onAddWatchlist(movie);
             }}
+            title="Add to Queue"
           >
-            <BookmarkPlus size={13} style={{ verticalAlign: 'middle' }} /> Watch
+            <BookmarkPlus size={13} />
+            Queue
           </button>
         </div>
       </div>

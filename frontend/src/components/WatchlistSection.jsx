@@ -3,31 +3,41 @@ import { Trash2 } from 'lucide-react';
 
 export default function WatchlistSection({ watchlist, onDeleteWatchlist }) {
   return (
-    <>
-      <h2 className="section-title">My Watchlist ({watchlist.length})</h2>
+    <div className="sidebar-block">
+      <div className="section-header">
+        <h2>Watchlist</h2>
+        <span className="count-badge">{watchlist.length}</span>
+      </div>
+
       {watchlist.length === 0 ? (
-        <p className="empty-text">Your watchlist is empty.</p>
+        <p className="empty-text">Your queue is empty.</p>
       ) : (
-        <div className="list-grid">
+        <div className="watchlist-mini-grid">
           {watchlist.map((item) => (
             <motion.div
               key={item.id}
-              className="mini-card"
-              initial={{ opacity: 0, x: 14 }}
-              animate={{ opacity: 1, x: 0 }}
-              whileHover={{ scale: 1.02 }}
+              className="watchlist-mini-item"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              whileHover={{ y: -4 }}
             >
-              {item.poster_path && <img src={item.poster_path} alt={item.title} />}
-              <div style={{ flex: 1 }}>
-                <strong>{item.title}</strong>
-              </div>
-              <button className="secondary" onClick={() => onDeleteWatchlist(item.id)}>
-                <Trash2 size={14} />
+              {item.poster_path ? (
+                <img src={item.poster_path} alt={item.title} />
+              ) : (
+                <div className="mini-no-poster">No Poster</div>
+              )}
+              <button
+                type="button"
+                className="remove-mini-btn"
+                onClick={() => onDeleteWatchlist(item.id)}
+                title="Remove"
+              >
+                <Trash2 size={12} />
               </button>
             </motion.div>
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }

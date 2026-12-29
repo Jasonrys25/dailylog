@@ -59,7 +59,8 @@ export default function AuthScreen({ onClose, initialMode = 'login', message = '
         className="auth-box"
         initial={{ opacity: 0, y: 30, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
+        exit={{ opacity: 0, y: 20, scale: 0.96 }}
+        transition={{ duration: 0.3, ease: 'easeOut' }}
         onClick={(e) => e.stopPropagation()}
       >
         {onClose && (
@@ -68,19 +69,16 @@ export default function AuthScreen({ onClose, initialMode = 'login', message = '
           </button>
         )}
 
-        <h1 style={{ textAlign: 'center' }}>
-          DailyLog <Film size={22} style={{ verticalAlign: 'middle' }} />
-        </h1>
+        <div className="auth-header">
+          <Film size={24} className="accent-icon" />
+          <h1>DailyLog</h1>
+        </div>
 
-        <h2 style={{ textAlign: 'center', marginBottom: 4 }}>
+        <h2 className="auth-subtitle">
           {authMode === 'login' ? 'Welcome Back' : 'Create an Account'}
         </h2>
 
-        {message && (
-          <p style={{ textAlign: 'center', fontSize: 13, color: '#94a3b8', margin: '0 0 8px' }}>
-            {message}
-          </p>
-        )}
+        {message && <p className="auth-message">{message}</p>}
 
         <AnimatePresence mode="wait">
           <motion.form
@@ -90,7 +88,7 @@ export default function AuthScreen({ onClose, initialMode = 'login', message = '
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: authMode === 'signup' ? -20 : 20 }}
             transition={{ duration: 0.2 }}
-            style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+            className="auth-form"
           >
             <input
               type="email"
@@ -102,55 +100,33 @@ export default function AuthScreen({ onClose, initialMode = 'login', message = '
             />
             <input
               type="password"
-              placeholder={authMode === 'signup' ? 'Create a password (min 6 chars)' : 'Password'}
+              placeholder={
+                authMode === 'signup' ? 'Create a password (min 6 chars)' : 'Password'
+              }
               autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
 
-            <button type="submit" disabled={authLoading} style={{ marginTop: 6 }}>
+            <button type="submit" disabled={authLoading} className="primary-btn">
               {authLoading ? 'Please wait...' : authMode === 'login' ? 'Log In' : 'Sign Up'}
             </button>
           </motion.form>
         </AnimatePresence>
 
-        <p style={{ textAlign: 'center', fontSize: 14, color: '#94a3b8', margin: '8px 0 0' }}>
+        <p className="auth-switch">
           {authMode === 'login' ? (
             <>
               Don't have an account?{' '}
-              <button
-                type="button"
-                onClick={() => setAuthMode('signup')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#00e054',
-                  padding: 0,
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  textDecoration: 'underline',
-                }}
-              >
+              <button type="button" onClick={() => setAuthMode('signup')}>
                 Sign Up
               </button>
             </>
           ) : (
             <>
               Already have an account?{' '}
-              <button
-                type="button"
-                onClick={() => setAuthMode('login')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#38bdf8',
-                  padding: 0,
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  textDecoration: 'underline',
-                }}
-              >
+              <button type="button" onClick={() => setAuthMode('login')}>
                 Log In
               </button>
             </>

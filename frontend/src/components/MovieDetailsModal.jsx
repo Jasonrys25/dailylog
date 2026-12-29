@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Star, Clock, BookmarkPlus, Heart } from 'lucide-react';
+import { X, Star, Clock, Calendar, BookmarkPlus, Heart } from 'lucide-react';
 
 export default function MovieDetailsModal({
   selectedMovie,
@@ -45,8 +45,8 @@ export default function MovieDetailsModal({
         >
           {detailsLoading ? (
             <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-              <p className="empty-text" style={{ padding: 24 }}>
-                Loading movie details & real reviews...
+              <p className="empty-text" style={{ padding: 28 }}>
+                Loading movie details and reviews...
               </p>
             </div>
           ) : (
@@ -55,7 +55,7 @@ export default function MovieDetailsModal({
                 className="modal-content"
                 initial={{ opacity: 0, y: 30, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 30, scale: 0.96 }}
+                exit={{ opacity: 0, y: 24, scale: 0.96 }}
                 onClick={(e) => e.stopPropagation()}
               >
                 <button className="modal-close secondary" onClick={onClose}>
@@ -84,19 +84,22 @@ export default function MovieDetailsModal({
                       )}
 
                       <div className="modal-meta">
-                        <span>
-                          <Star size={14} style={{ verticalAlign: 'middle' }} />{' '}
+                        <span className="meta-chip">
+                          <Star size={14} className="star-icon" />
                           <strong>{selectedMovie.rating?.toFixed(1) || 'N/A'}</strong> / 10 (
                           {selectedMovie.voteCount || 0} votes)
                         </span>
                         {selectedMovie.runtime > 0 && (
-                          <span>
-                            <Clock size={14} style={{ verticalAlign: 'middle' }} />{' '}
+                          <span className="meta-chip">
+                            <Clock size={14} />
                             {selectedMovie.runtime} mins
                           </span>
                         )}
                         {selectedMovie.releaseDate && (
-                          <span>📅 {selectedMovie.releaseDate}</span>
+                          <span className="meta-chip">
+                            <Calendar size={14} />
+                            {selectedMovie.releaseDate}
+                          </span>
                         )}
                       </div>
 
@@ -121,22 +124,21 @@ export default function MovieDetailsModal({
                         </p>
                       )}
 
-                      <div className="modal-actions" style={{ display: 'flex', gap: 8 }}>
-                        <button onClick={() => onAddWatchlist(selectedMovie)}>
-                          <BookmarkPlus
-                            size={15}
-                            style={{ verticalAlign: 'middle', marginRight: 4 }}
-                          />
-                          Add to Watchlist
+                      <div className="modal-actions">
+                        <button
+                          type="button"
+                          className="primary-btn"
+                          onClick={() => onAddWatchlist(selectedMovie)}
+                        >
+                          <BookmarkPlus size={15} />
+                          Add to Queue
                         </button>
                         <button
+                          type="button"
                           className={isLiked ? 'heart-btn liked' : 'heart-btn'}
                           onClick={() => onToggleLike(selectedMovie)}
                         >
-                          <Heart
-                            size={15}
-                            style={{ verticalAlign: 'middle', marginRight: 4 }}
-                          />
+                          <Heart size={15} />
                           {isLiked ? 'Liked' : 'Like'}
                         </button>
                       </div>
@@ -163,7 +165,9 @@ export default function MovieDetailsModal({
                         onChange={(e) => setReviewInput(e.target.value)}
                         style={{ flex: 1 }}
                       />
-                      <button onClick={handleSave}>Save Log</button>
+                      <button type="button" className="primary-btn" onClick={handleSave}>
+                        Save Log
+                      </button>
                     </div>
                   </div>
 
@@ -179,7 +183,10 @@ export default function MovieDetailsModal({
                           <div key={l.id} className="review-card">
                             <div className="review-header">
                               <strong>{l.user_email || userEmail}</strong>
-                              <span className="review-score">⭐ {l.rating}/5</span>
+                              <span className="review-score">
+                                <Star size={12} className="star-icon" />
+                                {l.rating}/5
+                              </span>
                             </div>
                             <p className="review-content">
                               {l.review || 'No review text.'}
@@ -204,7 +211,8 @@ export default function MovieDetailsModal({
                               <strong>{rev.author}</strong>
                               {rev.rating && (
                                 <span className="review-score">
-                                  ⭐ {rev.rating}/10
+                                  <Star size={12} className="star-icon" />
+                                  {rev.rating}/10
                                 </span>
                               )}
                             </div>

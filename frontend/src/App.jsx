@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame } from 'lucide-react';
+import { Flame, Star, Bookmark, BookOpen, MessageSquare } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import BackgroundOrbs from './components/BackgroundOrbs';
 import TopBar from './components/TopBar';
@@ -17,10 +17,11 @@ function App() {
   const [user, setUser] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  // Auth modal state for guests
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState('signup');
   const [authMessage, setAuthMessage] = useState('');
+
+  const [activeTab, setActiveTab] = useState('films'); // films | diary | feed
 
   const [query, setQuery] = useState('');
   const [movies, setMovies] = useState([]);
@@ -47,7 +48,6 @@ function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // Always load live popular movies on landing page (even for guests)
   useEffect(() => {
     fetchPopularMovies();
   }, []);
@@ -116,7 +116,10 @@ function App() {
 
   async function openMovieDetails(movieId) {
     if (!user) {
-      return promptAuth('signup', 'Sign in or Sign Up to view movie details and reviews.');
+      return promptAuth(
+        'signup',
+        'Sign in or Sign Up to view movie details and reviews.'
+      );
     }
 
     setDetailsLoading(true);
@@ -165,9 +168,7 @@ function App() {
   }
 
   async function toggleLike(movie) {
-    if (!user) {
-      return promptAuth('signup', 'Sign in to like movies.');
-    }
+    if (!user) return promptAuth('signup', 'Sign in to like movies.');
     const existing = likes.find(
       (l) => l.tmdb_movie_id === movie.id && l.user_id === user.id
     );
@@ -191,9 +192,7 @@ function App() {
   }
 
   async function addToWatchlist(movie) {
-    if (!user) {
-      return promptAuth('signup', 'Sign in to add movies to your Queue / Watchlist.');
-    }
+    if (!user) return promptAuth('signup', 'Sign in to add movies to your Queue.');
     const { error } = await supabase.from('watchlist').insert({
       user_id: user.id,
       tmdb_movie_id: movie.id,
@@ -238,14 +237,23 @@ function App() {
   }
 
   function handleQueueClick() {
-    if (!user) {
-      return promptAuth('login', 'Sign in to view your Queue / Watchlist.');
-    }
-    document.getElementById('watchlist-section')?.scrollIntoView({ behavior: 'smooth' });
+    if (!user) return promptAuth('login', 'Sign in to view your Queue.');
+    setActiveTab('diary');
+    document.getElementById('watchlist-sidebar')?.scrollIntoView({ behavior: 'smooth' });
   }
 
   const myLogs = user ? logs.filter((l) => l.user_id === user.id) : [];
   const myLikesCount = user ? likes.filter((l) => l.user_id === user.id).length : 0;
+  const currentYear = new Date().getFullYear();
+  const thisYearCount = myLogs.filter(
+    (l) => new Date(l.created_at).getFullYear() === currentYear
+  ).length;
+
+  const tabs = [
+    { id: 'films', label: 'Films', icon: Flame },
+    { id: 'diary', label: 'Diary', icon: BookOpen },
+    { id: 'feed', label: 'Feed', icon: MessageSquare },
+  ];
 
   return (
     <>
@@ -258,12 +266,84 @@ function App() {
           onOpenProfile={() => setProfileOpen(true)}
           onOpenAuth={(mode) => promptAuth(mode, '')}
           onOpenQueue={handleQueueClick}
+          onOpenLog={() => {
+            setActiveTab('films');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onSelectTab={(tab) => setActiveTab(tab)}
         />
 
+        {/* Logged-in Profile Banner (Letterboxd style) */}
+        {user && (
+          <motion.section
+            className="profile-banner"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <div className="profile-left">
+              <div className="profile-avatar-lg">
+                {user.email?.[0]?.toUpperCase() || 'U'}
+              </div>
+              <div>
+                <h2 className="profile-name">{user.email.split('@')[0]}</h2>
+                <p className="profile-sub">{user.email}</p>
+              </div>
+            </div>
+
+            <div className="profile-stats-row">
+              <div className="stat-item">
+                <strong>{myLogs.length}</strong>
+                <span>FILMS</span>
+              </div>
+              <div className="stat-item">
+                <strong>{thisYearCount}</strong>
+                <span>THIS YEAR</span>
+              </div>
+              <div className="stat-item">
+                <strong>{watchlist.length}</strong>
+                <span>QUEUE</span>
+              </div>
+              <div className="stat-item">
+                <strong>{myLikesCount}</strong>
+                <span>LIKES</span>
+              </div>
+            </div>
+          </motion.section>
+        )}
+
+        {/* Animated Tab Bar when logged in */}
+        {user && (
+          <div className="profile-tabs">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={isActive ? 'tab-btn active' : 'tab-btn'}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <Icon size={15} />
+                  {tab.label}
+                  {isActive && (
+                    <motion.div
+                      className="tab-underline"
+                      layoutId="activeTabUnderline"
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Search Bar */}
         <motion.form
           onSubmit={searchMovies}
           className="search-form"
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
         >
           <input
@@ -272,56 +352,95 @@ function App() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button type="submit">Search</button>
+          <button type="submit" className="primary-btn">
+            Search
+          </button>
           {user && isSearchMode && (
-            <button type="button" className="secondary" onClick={fetchPopularMovies}>
-              <Flame size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            <button
+              type="button"
+              className="secondary"
+              onClick={fetchPopularMovies}
+            >
+              <Flame size={14} />
               Trending
             </button>
           )}
         </motion.form>
 
-        <h2 className="section-title" style={{ marginTop: 0 }}>
-          {user && isSearchMode ? 'Search Results' : 'Popular Today (Live)'}
-        </h2>
+        {/* Two-column Letterboxd-style layout */}
+        <div className="main-layout">
+          <div className="main-column">
+            {(!user || activeTab === 'films') && (
+              <>
+                <div className="section-header">
+                  <h2>
+                    {user && isSearchMode
+                      ? 'Search Results'
+                      : 'Popular Today (Live)'}
+                  </h2>
+                </div>
 
-        {loading && <p className="empty-text">Loading movies...</p>}
+                {loading && <p className="empty-text">Loading movies...</p>}
 
-        <motion.div className="movie-grid" layout>
-          <AnimatePresence>
-            {movies.map((movie, index) => {
-              const isLiked = user
-                ? likes.some(
-                    (l) => l.tmdb_movie_id === movie.id && l.user_id === user.id
-                  )
-                : false;
-              return (
-                <MovieCard
-                  key={movie.id}
-                  movie={movie}
-                  index={index}
-                  isLiked={isLiked}
-                  onToggleLike={toggleLike}
-                  onOpenDetails={openMovieDetails}
-                  onAddWatchlist={addToWatchlist}
-                />
-              );
-            })}
-          </AnimatePresence>
-        </motion.div>
+                <motion.div className="movie-grid" layout>
+                  <AnimatePresence>
+                    {movies.map((movie, index) => {
+                      const isLiked = user
+                        ? likes.some(
+                            (l) =>
+                              l.tmdb_movie_id === movie.id && l.user_id === user.id
+                          )
+                        : false;
+                      return (
+                        <MovieCard
+                          key={movie.id}
+                          movie={movie}
+                          index={index}
+                          isLiked={isLiked}
+                          onToggleLike={toggleLike}
+                          onOpenDetails={openMovieDetails}
+                          onAddWatchlist={addToWatchlist}
+                        />
+                      );
+                    })}
+                  </AnimatePresence>
+                </motion.div>
+              </>
+            )}
 
-        {user && (
-          <>
-            <NewsFeed user={user} />
-            <DiarySection logs={myLogs} onDeleteLog={deleteLog} />
-            <div id="watchlist-section">
+            {user && activeTab === 'diary' && (
+              <DiarySection logs={myLogs} onDeleteLog={deleteLog} />
+            )}
+
+            {user && activeTab === 'feed' && <NewsFeed user={user} />}
+          </div>
+
+          {/* Right Sidebar like Letterboxd */}
+          {user && (
+            <aside className="sidebar-column" id="watchlist-sidebar">
+              <div className="sidebar-block">
+                <div className="section-header">
+                  <h2>Profile Snapshot</h2>
+                </div>
+                <div className="sidebar-stats-box">
+                  <div>
+                    <Star size={15} className="star-icon" />
+                    <span>Total Logs: {myLogs.length}</span>
+                  </div>
+                  <div>
+                    <Bookmark size={15} className="accent-icon" />
+                    <span>In Queue: {watchlist.length}</span>
+                  </div>
+                </div>
+              </div>
+
               <WatchlistSection
                 watchlist={watchlist}
                 onDeleteWatchlist={deleteWatchlist}
               />
-            </div>
-          </>
-        )}
+            </aside>
+          )}
+        </div>
 
         <div className="footer">
           This product uses the TMDB API but is not endorsed or certified by TMDB.
@@ -348,7 +467,8 @@ function App() {
         isLiked={
           selectedMovie && user
             ? likes.some(
-                (l) => l.tmdb_movie_id === selectedMovie.id && l.user_id === user.id
+                (l) =>
+                  l.tmdb_movie_id === selectedMovie.id && l.user_id === user.id
               )
             : false
         }
