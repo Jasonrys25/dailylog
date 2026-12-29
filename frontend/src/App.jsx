@@ -56,7 +56,7 @@ function App() {
   const [selectedGenres, setSelectedGenres] = useState([]);
   const [selectedYear, setSelectedYear] = useState(null);
   const [selectedDecade, setSelectedDecade] = useState(null);
-  const [sortBy, setSortBy] = useState('popular'); // 'popular' | 'rating'
+  const [sortBy, setSortBy] = useState('popular');
 
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [isDiscoverMode, setIsDiscoverMode] = useState(false);
@@ -621,10 +621,7 @@ function App() {
 
   function handleWatchlistClick() {
     if (!user) return promptAuth('login', 'Sign in to view your Watchlist.');
-    setActiveTab('diary');
-    document
-      .getElementById('watchlist-sidebar')
-      ?.scrollIntoView({ behavior: 'smooth' });
+    setActiveTab('watchlist');
   }
 
   const displayName =
@@ -636,9 +633,6 @@ function App() {
   const myLogs = user ? logs.filter((l) => l.user_id === user.id) : [];
   const myLikesCount = user
     ? likes.filter((l) => l.user_id === user.id).length
-    : 0;
-  const followersCount = user
-    ? follows.filter((f) => f.following_id === user.id).length
     : 0;
 
   const unreadCount = user
@@ -660,7 +654,6 @@ function App() {
 
   const selectedGenreNames = selectedGenres.map((id) => genreMap[id]).filter(Boolean);
   const decadeLabel = selectedDecade ? `${selectedDecade}s` : null;
-
   const sortLabel = sortBy === 'rating' ? 'Highest Rated' : 'Most Popular';
 
   const gridHeading = isSearchMode
@@ -711,11 +704,8 @@ function App() {
           />
         )}
 
-        <div
-          className={user ? 'main-layout has-right-sidebar' : 'main-layout'}
-          ref={moviesSectionRef}
-        >
-          {activeTab === 'films' && (
+        {activeTab === 'films' ? (
+          <div className="main-layout with-filter" ref={moviesSectionRef}>
             <GenreFilter
               genres={genres}
               selectedGenres={selectedGenres}
@@ -729,75 +719,80 @@ function App() {
               onSelectSort={handleSelectSort}
               onResetAll={handleResetAll}
             />
-          )}
 
-          <div className="main-column">
-            {activeTab === 'films' && (
-              <>
-                <div className="section-header">
-                  <h2>{gridHeading}</h2>
-                  <span className="count-badge">
-                    {totalResults > 0 ? `${totalResults} movies` : ''}
-                  </span>
+            <div className="main-column">
+              <div className="section-header">
+                <h2>{gridHeading}</h2>
+                <span className="count-badge">
+                  {totalResults > 0 ? `${totalResults} movies` : ''}
+                </span>
+              </div>
+
+              {loading && <p className="empty-text">Loading movies...</p>}
+
+              {!loading && movies.length === 0 && (
+                <p className="empty-text">
+                  No movies found for this combination.
+                </p>
+              )}
+
+              <motion.div className="movie-grid" layout>
+                <AnimatePresence>
+                  {movies.map((movie, index) => {
+                    const isLiked = user
+                      ? likes.some(
+                          (l) =>
+                            l.tmdb_movie_id === movie.id && l.user_id === user.id
+                        )
+                      : false;
+                    return (
+                      <MovieCard
+                        key={`${movie.id}-${index}`}
+                        movie={movie}
+                        index={index}
+                        isLiked={isLiked}
+                        onToggleLike={toggleLike}
+                        onOpenDetails={openMovieDetails}
+                        onAddWatchlist={addToWatchlist}
+                      />
+                    );
+                  })}
+                </AnimatePresence>
+              </motion.div>
+
+              {!loading && !isSearchMode && movies.length > 0 && (
+                <div className="load-more-zone" ref={loadMoreRef}>
+                  {page < totalPages ? (
+                    <button
+                      type="button"
+                      className="load-more-btn"
+                      disabled={loadingMore}
+                      onClick={loadNextPage}
+                    >
+                      {loadingMore
+                        ? 'Loading more movies...'
+                        : `Load More Movies (Page ${page} of ${totalPages})`}
+                    </button>
+                  ) : (
+                    <p className="empty-text" style={{ textAlign: 'center' }}>
+                      You've reached the end ({movies.length} movies loaded).
+                    </p>
+                  )}
                 </div>
-
-                {loading && <p className="empty-text">Loading movies...</p>}
-
-                {!loading && movies.length === 0 && (
-                  <p className="empty-text">
-                    No movies found for this combination.
-                  </p>
-                )}
-
-                <motion.div className="movie-grid" layout>
-                  <AnimatePresence>
-                    {movies.map((movie, index) => {
-                      const isLiked = user
-                        ? likes.some(
-                            (l) =>
-                              l.tmdb_movie_id === movie.id && l.user_id === user.id
-                          )
-                        : false;
-                      return (
-                        <MovieCard
-                          key={`${movie.id}-${index}`}
-                          movie={movie}
-                          index={index}
-                          isLiked={isLiked}
-                          onToggleLike={toggleLike}
-                          onOpenDetails={openMovieDetails}
-                          onAddWatchlist={addToWatchlist}
-                        />
-                      );
-                    })}
-                  </AnimatePresence>
-                </motion.div>
-
-                {!loading && !isSearchMode && movies.length > 0 && (
-                  <div className="load-more-zone" ref={loadMoreRef}>
-                    {page < totalPages ? (
-                      <button
-                        type="button"
-                        className="load-more-btn"
-                        disabled={loadingMore}
-                        onClick={loadNextPage}
-                      >
-                        {loadingMore
-                          ? 'Loading more movies...'
-                          : `Load More Movies (Page ${page} of ${totalPages})`}
-                      </button>
-                    ) : (
-                      <p className="empty-text" style={{ textAlign: 'center' }}>
-                        You've reached the end ({movies.length} movies loaded).
-                      </p>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="full-tab-page">
             {user && activeTab === 'diary' && (
               <DiarySection logs={myLogs} onDeleteLog={deleteLog} />
+            )}
+
+            {user && activeTab === 'watchlist' && (
+              <WatchlistSection
+                watchlist={watchlist}
+                onDeleteWatchlist={deleteWatchlist}
+              />
             )}
 
             {user && activeTab === 'feed' && (
@@ -826,36 +821,7 @@ function App() {
               />
             )}
           </div>
-
-          {user && (
-            <aside className="sidebar-column" id="watchlist-sidebar">
-              <div className="sidebar-block">
-                <div className="section-header">
-                  <h2>Profile Snapshot</h2>
-                </div>
-                <div className="sidebar-stats-box">
-                  <div>
-                    <Star size={15} className="star-icon" />
-                    <span>Total Logs: {myLogs.length}</span>
-                  </div>
-                  <div>
-                    <Bookmark size={15} className="accent-icon" />
-                    <span>In Watchlist: {watchlist.length}</span>
-                  </div>
-                  <div>
-                    <Users size={15} className="accent-icon" />
-                    <span>Followers: {followersCount}</span>
-                  </div>
-                </div>
-              </div>
-
-              <WatchlistSection
-                watchlist={watchlist}
-                onDeleteWatchlist={deleteWatchlist}
-              />
-            </aside>
-          )}
-        </div>
+        )}
 
         <div className="footer">
           This product uses the TMDB API but is not endorsed or certified by TMDB.

@@ -37,6 +37,7 @@ export default function TopBar({
   const navItems = [
     { id: 'films', label: 'Films', icon: Compass },
     { id: 'diary', label: 'Diary', icon: BookOpen },
+    { id: 'watchlist', label: 'Watchlist', icon: Bookmark },
     { id: 'feed', label: 'Feed', icon: MessageSquare },
     { id: 'people', label: 'People', icon: Users },
     { id: 'messages', label: 'Messages', icon: MessageCircle, badge: unreadCount },
