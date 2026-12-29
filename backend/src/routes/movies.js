@@ -33,7 +33,46 @@ router.get("/popular", async (req, res) => {
   }
 });
 
-// 2. Search movies
+// 2. All TMDB Genres
+router.get("/genres", async (req, res) => {
+  try {
+    const url = `${TMDB_BASE}/genre/movie/list?api_key=${process.env.TMDB_API_KEY}&language=en-US`;
+    const response = await fetch(url);
+    const data = await response.json();
+    res.json({ genres: data.genres || [] });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to fetch genres" });
+  }
+});
+
+// 3. Discover by Genre and/or Year
+router.get("/discover", async (req, res) => {
+  try {
+    const { genre, year } = req.query;
+    const params = new URLSearchParams({
+      api_key: process.env.TMDB_API_KEY,
+      language: "en-US",
+      sort_by: "popularity.desc",
+      include_adult: "false",
+      page: "1",
+    });
+
+    if (genre) params.append("with_genres", genre);
+    if (year) params.append("primary_release_year", year);
+
+    const url = `${TMDB_BASE}/discover/movie?${params.toString()}`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    res.json({ results: (data.results || []).map(formatMovie) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to discover movies" });
+  }
+});
+
+// 4. Search movies
 router.get("/search", async (req, res) => {
   try {
     const query = req.query.query;
@@ -52,7 +91,7 @@ router.get("/search", async (req, res) => {
   }
 });
 
-// 3. Real user reviews from TMDB
+// 5. Real user reviews from TMDB
 router.get("/:id/reviews", async (req, res) => {
   try {
     const { id } = req.params;
@@ -75,7 +114,7 @@ router.get("/:id/reviews", async (req, res) => {
   }
 });
 
-// 4. Movie details + credits
+// 6. Movie details + credits
 router.get("/:id", async (req, res) => {
   try {
     const { id } = req.params;

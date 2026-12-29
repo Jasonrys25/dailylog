@@ -5,6 +5,7 @@ import { supabase } from './supabaseClient';
 import BackgroundOrbs from './components/BackgroundOrbs';
 import TopBar from './components/TopBar';
 import HeroShowcase from './components/HeroShowcase';
+import GenreFilter from './components/GenreFilter';
 import AuthScreen from './components/AuthScreen';
 import MovieCard from './components/MovieCard';
 import MovieDetailsModal from './components/MovieDetailsModal';
@@ -29,7 +30,12 @@ function App() {
 
   const [query, setQuery] = useState('');
   const [movies, setMovies] = useState([]);
+  const [genres, setGenres] = useState([]);
+  const [selectedGenre, setSelectedGenre] = useState(null);
+  const [selectedYear, setSelectedYear] = useState(null);
+
   const [isSearchMode, setIsSearchMode] = useState(false);
+  const [isDiscoverMode, setIsDiscoverMode] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const [selectedMovie, setSelectedMovie] = useState(null);
@@ -59,6 +65,7 @@ function App() {
 
   useEffect(() => {
     fetchPopularMovies();
+    fetchGenres();
   }, []);
 
   useEffect(() => {
@@ -159,9 +166,22 @@ function App() {
     alert('Profile updated!');
   }
 
+  async function fetchGenres() {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/movies/genres`);
+      const data = await res.json();
+      setGenres(data.genres || []);
+    } catch (err) {
+      console.error('Failed to fetch genres', err);
+    }
+  }
+
   async function fetchPopularMovies() {
     setLoading(true);
     setIsSearchMode(false);
+    setIsDiscoverMode(false);
+    setSelectedGenre(null);
+    setSelectedYear(null);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/movies/popular`);
       const data = await res.json();
@@ -171,6 +191,51 @@ function App() {
       alert('Failed to fetch popular movies. Is backend running?');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function fetchDiscoverMovies(genreId, yearVal) {
+    setLoading(true);
+    setIsSearchMode(false);
+    setIsDiscoverMode(true);
+    try {
+      const params = new URLSearchParams();
+      if (genreId) params.append('genre', genreId);
+      if (yearVal) params.append('year', yearVal);
+
+      const res = await fetch(
+        `${import.meta.env.VITE_API_URL}/api/movies/discover?${params.toString()}`
+      );
+      const data = await res.json();
+      setMovies(data.results || []);
+      moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      console.error(err);
+      alert('Failed to filter movies by genre/year.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleSelectGenre(genreId) {
+    const nextGenre = genreId === null ? null : genreId;
+    setSelectedGenre(nextGenre);
+
+    if (!nextGenre && !selectedYear) {
+      fetchPopularMovies();
+    } else {
+      fetchDiscoverMovies(nextGenre, selectedYear);
+    }
+  }
+
+  function handleSelectYear(yearVal) {
+    const nextYear = yearVal === null ? null : yearVal;
+    setSelectedYear(nextYear);
+
+    if (!selectedGenre && !nextYear) {
+      fetchPopularMovies();
+    } else {
+      fetchDiscoverMovies(selectedGenre, nextYear);
     }
   }
 
@@ -185,6 +250,7 @@ function App() {
 
     setLoading(true);
     setIsSearchMode(true);
+    setIsDiscoverMode(false);
     try {
       const res = await fetch(
         `${import.meta.env.VITE_API_URL}/api/movies/search?query=${encodeURIComponent(query)}`
@@ -414,6 +480,18 @@ function App() {
       ).length
     : 0;
 
+  const activeGenreObj = genres.find(
+    (g) => String(g.id) === String(selectedGenre)
+  );
+
+  const gridHeading = isSearchMode
+    ? 'Search Results'
+    : isDiscoverMode
+    ? `${activeGenreObj ? activeGenreObj.name : 'All'} Movies${
+        selectedYear ? ` (${selectedYear})` : ''
+      }`
+    : 'Popular Today (Live)';
+
   return (
     <>
       <BackgroundOrbs />
@@ -438,7 +516,6 @@ function App() {
           onSelectTab={(tab) => setActiveTab(tab)}
         />
 
-         {/* Top Landing Hero — "A place to display your masterpiece." */}
         {activeTab === 'films' && (
           <HeroShowcase
             movies={movies}
@@ -453,20 +530,39 @@ function App() {
           />
         )}
 
-        {/* Lower content revealed on scroll */}
         <div className="main-layout" ref={moviesSectionRef}>
           <div className="main-column">
             {activeTab === 'films' && (
               <>
+                <GenreFilter
+                  genres={genres}
+                  selectedGenre={selectedGenre}
+                  selectedYear={selectedYear}
+                  onSelectGenre={handleSelectGenre}
+                  onSelectYear={handleSelectYear}
+                />
+
                 <div className="section-header">
-                  <h2>
-                    {user && isSearchMode
-                      ? 'Search Results'
-                      : 'Popular Today (Live)'}
-                  </h2>
+                  <h2>{gridHeading}</h2>
+                  {(isDiscoverMode || isSearchMode) && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      style={{ padding: '4px 10px', fontSize: 11 }}
+                      onClick={fetchPopularMovies}
+                    >
+                      Reset to Popular
+                    </button>
+                  )}
                 </div>
 
                 {loading && <p className="empty-text">Loading movies...</p>}
+
+                {!loading && movies.length === 0 && (
+                  <p className="empty-text">
+                    No movies found for this genre/year combination.
+                  </p>
+                )}
 
                 <motion.div className="movie-grid" layout>
                   <AnimatePresence>
@@ -498,8 +594,13 @@ function App() {
               <DiarySection logs={myLogs} onDeleteLog={deleteLog} />
             )}
 
-                        {user && activeTab === 'feed' && (
-              <NewsFeed user={user} profile={profile} profiles={profiles} movies={movies} />
+            {user && activeTab === 'feed' && (
+              <NewsFeed
+                user={user}
+                profile={profile}
+                profiles={profiles}
+                movies={movies}
+              />
             )}
 
             {user && (activeTab === 'people' || activeTab === 'messages') && (
