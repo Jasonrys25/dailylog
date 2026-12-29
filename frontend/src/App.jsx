@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, Star, Bookmark, Users } from 'lucide-react';
+import { Star, Bookmark, Users } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import BackgroundOrbs from './components/BackgroundOrbs';
 import TopBar from './components/TopBar';
@@ -15,6 +15,28 @@ import NewsFeed from './components/NewsFeed';
 import SocialSection from './components/SocialSection';
 import ProfileModal from './components/ProfileModal';
 import './App.css';
+
+const FALLBACK_GENRE_MAP = {
+  28: 'Action',
+  12: 'Adventure',
+  16: 'Animation',
+  35: 'Comedy',
+  80: 'Crime',
+  99: 'Documentary',
+  18: 'Drama',
+  10751: 'Family',
+  14: 'Fantasy',
+  36: 'History',
+  27: 'Horror',
+  10402: 'Music',
+  9648: 'Mystery',
+  10749: 'Romance',
+  878: 'Science Fiction',
+  10770: 'TV Movie',
+  53: 'Thriller',
+  10752: 'War',
+  37: 'Western',
+};
 
 function App() {
   const [user, setUser] = useState(null);
@@ -31,7 +53,7 @@ function App() {
   const [query, setQuery] = useState('');
   const [movies, setMovies] = useState([]);
   const [genres, setGenres] = useState([]);
-  const [selectedGenre, setSelectedGenre] = useState(null);
+  const [selectedGenres, setSelectedGenres] = useState([]);
   const [selectedYear, setSelectedYear] = useState(null);
 
   const [isSearchMode, setIsSearchMode] = useState(false);
@@ -170,7 +192,9 @@ function App() {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/movies/genres`);
       const data = await res.json();
-      setGenres(data.genres || []);
+      if (data.genres && data.genres.length > 0) {
+        setGenres(data.genres);
+      }
     } catch (err) {
       console.error('Failed to fetch genres', err);
     }
@@ -180,7 +204,7 @@ function App() {
     setLoading(true);
     setIsSearchMode(false);
     setIsDiscoverMode(false);
-    setSelectedGenre(null);
+    setSelectedGenres([]);
     setSelectedYear(null);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/movies/popular`);
@@ -194,14 +218,18 @@ function App() {
     }
   }
 
-  async function fetchDiscoverMovies(genreId, yearVal) {
+  async function fetchDiscoverMovies(genreIds, yearVal) {
     setLoading(true);
     setIsSearchMode(false);
     setIsDiscoverMode(true);
     try {
       const params = new URLSearchParams();
-      if (genreId) params.append('genre', genreId);
-      if (yearVal) params.append('year', yearVal);
+      if (genreIds && genreIds.length > 0) {
+        params.append('genres', genreIds.join(','));
+      }
+      if (yearVal) {
+        params.append('year', String(yearVal));
+      }
 
       const res = await fetch(
         `${import.meta.env.VITE_API_URL}/api/movies/discover?${params.toString()}`
@@ -211,20 +239,32 @@ function App() {
       moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       console.error(err);
-      alert('Failed to filter movies by genre/year.');
+      alert('Failed to filter movies.');
     } finally {
       setLoading(false);
     }
   }
 
-  function handleSelectGenre(genreId) {
-    const nextGenre = genreId === null ? null : genreId;
-    setSelectedGenre(nextGenre);
+  function handleToggleGenre(genreId) {
+    const nextGenres = selectedGenres.includes(genreId)
+      ? selectedGenres.filter((id) => id !== genreId)
+      : [...selectedGenres, genreId];
 
-    if (!nextGenre && !selectedYear) {
+    setSelectedGenres(nextGenres);
+
+    if (nextGenres.length === 0 && !selectedYear) {
       fetchPopularMovies();
     } else {
-      fetchDiscoverMovies(nextGenre, selectedYear);
+      fetchDiscoverMovies(nextGenres, selectedYear);
+    }
+  }
+
+  function handleClearGenres() {
+    setSelectedGenres([]);
+    if (!selectedYear) {
+      fetchPopularMovies();
+    } else {
+      fetchDiscoverMovies([], selectedYear);
     }
   }
 
@@ -232,10 +272,10 @@ function App() {
     const nextYear = yearVal === null ? null : yearVal;
     setSelectedYear(nextYear);
 
-    if (!selectedGenre && !nextYear) {
+    if (selectedGenres.length === 0 && !nextYear) {
       fetchPopularMovies();
     } else {
-      fetchDiscoverMovies(selectedGenre, nextYear);
+      fetchDiscoverMovies(selectedGenres, nextYear);
     }
   }
 
@@ -480,14 +520,17 @@ function App() {
       ).length
     : 0;
 
-  const activeGenreObj = genres.find(
-    (g) => String(g.id) === String(selectedGenre)
-  );
+  const genreMap = {};
+  (genres.length > 0 ? genres : Object.entries(FALLBACK_GENRE_MAP).map(([id, name]) => ({ id: Number(id), name }))).forEach((g) => {
+    genreMap[g.id] = g.name;
+  });
+
+  const selectedGenreNames = selectedGenres.map((id) => genreMap[id]).filter(Boolean);
 
   const gridHeading = isSearchMode
     ? 'Search Results'
     : isDiscoverMode
-    ? `${activeGenreObj ? activeGenreObj.name : 'All'} Movies${
+    ? `${selectedGenreNames.length > 0 ? selectedGenreNames.join(' + ') : 'All Genres'}${
         selectedYear ? ` (${selectedYear})` : ''
       }`
     : 'Popular Today (Live)';
@@ -536,9 +579,10 @@ function App() {
               <>
                 <GenreFilter
                   genres={genres}
-                  selectedGenre={selectedGenre}
+                  selectedGenres={selectedGenres}
                   selectedYear={selectedYear}
-                  onSelectGenre={handleSelectGenre}
+                  onToggleGenre={handleToggleGenre}
+                  onClearGenres={handleClearGenres}
                   onSelectYear={handleSelectYear}
                 />
 

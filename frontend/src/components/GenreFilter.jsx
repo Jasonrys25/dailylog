@@ -1,15 +1,40 @@
 import { motion } from 'framer-motion';
 import { Filter, Calendar } from 'lucide-react';
 
-const YEARS = ['All', 2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016];
+const FALLBACK_GENRES = [
+  { id: 28, name: 'Action' },
+  { id: 12, name: 'Adventure' },
+  { id: 16, name: 'Animation' },
+  { id: 35, name: 'Comedy' },
+  { id: 80, name: 'Crime' },
+  { id: 99, name: 'Documentary' },
+  { id: 18, name: 'Drama' },
+  { id: 10751, name: 'Family' },
+  { id: 14, name: 'Fantasy' },
+  { id: 36, name: 'History' },
+  { id: 27, name: 'Horror' },
+  { id: 10402, name: 'Music' },
+  { id: 9648, name: 'Mystery' },
+  { id: 10749, name: 'Romance' },
+  { id: 878, name: 'Science Fiction' },
+  { id: 10770, name: 'TV Movie' },
+  { id: 53, name: 'Thriller' },
+  { id: 10752, name: 'War' },
+  { id: 37, name: 'Western' },
+];
+
+const YEARS = ['All', 2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012];
 
 export default function GenreFilter({
-  genres,
-  selectedGenre,
+  genres = [],
+  selectedGenres = [],
   selectedYear,
-  onSelectGenre,
+  onToggleGenre,
+  onClearGenres,
   onSelectYear,
 }) {
+  const displayGenres = genres.length > 0 ? genres : FALLBACK_GENRES;
+
   return (
     <motion.div
       className="genre-filter-panel"
@@ -25,26 +50,25 @@ export default function GenreFilter({
         <div className="genre-pills-wrap">
           <button
             type="button"
-            className={!selectedGenre ? 'genre-chip active' : 'genre-chip'}
-            onClick={() => onSelectGenre(null)}
+            className={selectedGenres.length === 0 ? 'genre-chip active' : 'genre-chip'}
+            onClick={onClearGenres}
           >
             All
           </button>
 
-          {genres.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              className={
-                String(selectedGenre) === String(g.id)
-                  ? 'genre-chip active'
-                  : 'genre-chip'
-              }
-              onClick={() => onSelectGenre(g.id)}
-            >
-              {g.name}
-            </button>
-          ))}
+          {displayGenres.map((g) => {
+            const isSelected = selectedGenres.includes(g.id);
+            return (
+              <button
+                key={g.id}
+                type="button"
+                className={isSelected ? 'genre-chip active' : 'genre-chip'}
+                onClick={() => onToggleGenre(g.id)}
+              >
+                {g.name}
+              </button>
+            );
+          })}
         </div>
       </div>
 

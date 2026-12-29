@@ -33,7 +33,7 @@ router.get("/popular", async (req, res) => {
   }
 });
 
-// 2. All TMDB Genres
+// 2. All 19 TMDB Genres
 router.get("/genres", async (req, res) => {
   try {
     const url = `${TMDB_BASE}/genre/movie/list?api_key=${process.env.TMDB_API_KEY}&language=en-US`;
@@ -46,10 +46,10 @@ router.get("/genres", async (req, res) => {
   }
 });
 
-// 3. Discover by Genre and/or Year
+// 3. Discover by multiple genres (AND) and/or year
 router.get("/discover", async (req, res) => {
   try {
-    const { genre, year } = req.query;
+    const { genres, year } = req.query;
     const params = new URLSearchParams({
       api_key: process.env.TMDB_API_KEY,
       language: "en-US",
@@ -58,8 +58,13 @@ router.get("/discover", async (req, res) => {
       page: "1",
     });
 
-    if (genre) params.append("with_genres", genre);
-    if (year) params.append("primary_release_year", year);
+    // Comma-separated IDs in with_genres = AND (must have all selected genres)
+    if (genres && genres.trim()) {
+      params.append("with_genres", genres.trim());
+    }
+    if (year && year.trim()) {
+      params.append("primary_release_year", year.trim());
+    }
 
     const url = `${TMDB_BASE}/discover/movie?${params.toString()}`;
     const response = await fetch(url);
