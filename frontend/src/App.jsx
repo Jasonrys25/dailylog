@@ -1,18 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Flame,
-  Star,
-  Bookmark,
-  BookOpen,
-  MessageSquare,
-  Users,
-  MessageCircle,
-  Pencil,
-} from 'lucide-react';
+import { Flame, Star, Bookmark, Users } from 'lucide-react';
 import { supabase } from './supabaseClient';
 import BackgroundOrbs from './components/BackgroundOrbs';
 import TopBar from './components/TopBar';
+import HeroShowcase from './components/HeroShowcase';
 import AuthScreen from './components/AuthScreen';
 import MovieCard from './components/MovieCard';
 import MovieDetailsModal from './components/MovieDetailsModal';
@@ -50,6 +42,8 @@ function App() {
   const [profiles, setProfiles] = useState([]);
   const [follows, setFollows] = useState([]);
   const [messages, setMessages] = useState([]);
+
+  const moviesSectionRef = useRef(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -141,13 +135,11 @@ function App() {
       bio: bio || '',
     };
 
-    const { error } = await supabase
-      .from('profiles')
-      .upsert({
-        id: user.id,
-        email: user.email,
-        ...updates,
-      });
+    const { error } = await supabase.from('profiles').upsert({
+      id: user.id,
+      email: user.email,
+      ...updates,
+    });
 
     if (error) {
       alert(error.message);
@@ -183,7 +175,7 @@ function App() {
   }
 
   async function searchMovies(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
 
     if (!user) {
       return promptAuth('login', 'Sign in or Sign Up to search movies.');
@@ -199,6 +191,8 @@ function App() {
       );
       const data = await res.json();
       setMovies(data.results || []);
+      setActiveTab('films');
+      moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       console.error(err);
       alert('Failed to fetch movies.');
@@ -406,9 +400,6 @@ function App() {
     user?.email?.split('@')[0] ||
     'User';
 
-  const username =
-    profile?.username || user?.user_metadata?.username || user?.email?.split('@')[0] || 'user';
-
   const myLogs = user ? logs.filter((l) => l.user_id === user.id) : [];
   const myLikesCount = user
     ? likes.filter((l) => l.user_id === user.id).length
@@ -416,28 +407,12 @@ function App() {
   const followersCount = user
     ? follows.filter((f) => f.following_id === user.id).length
     : 0;
-  const followingCount = user
-    ? follows.filter((f) => f.follower_id === user.id).length
-    : 0;
 
   const unreadCount = user
     ? messages.filter(
         (m) => m.receiver_id === user.id && m.sender_id !== user.id
       ).length
     : 0;
-
-  const currentYear = new Date().getFullYear();
-  const thisYearCount = myLogs.filter(
-    (l) => new Date(l.created_at).getFullYear() === currentYear
-  ).length;
-
-  const tabs = [
-    { id: 'films', label: 'Films', icon: Flame },
-    { id: 'diary', label: 'Diary', icon: BookOpen },
-    { id: 'feed', label: 'Feed', icon: MessageSquare },
-    { id: 'people', label: 'People', icon: Users },
-    { id: 'messages', label: 'Messages', icon: MessageCircle },
-  ];
 
   return (
     <>
@@ -449,135 +424,38 @@ function App() {
           profile={profile}
           activeTab={activeTab}
           unreadCount={unreadCount}
+          query={query}
+          setQuery={setQuery}
+          onSearch={searchMovies}
           onSignOut={signOut}
           onOpenProfile={() => setProfileOpen(true)}
           onOpenAuth={(mode) => promptAuth(mode, '')}
           onOpenWatchlist={handleWatchlistClick}
           onOpenLog={() => {
             setActiveTab('films');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
           }}
           onSelectTab={(tab) => setActiveTab(tab)}
         />
 
-        {/* Profile Banner */}
-        {user && (
-          <motion.section
-            className="profile-banner"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <div className="profile-left">
-              {profile?.avatar_url ? (
-                <img
-                  src={profile.avatar_url}
-                  alt={displayName}
-                  className="profile-avatar-lg-img"
-                />
-              ) : (
-                <div className="profile-avatar-lg">
-                  {displayName?.[0]?.toUpperCase() || 'U'}
-                </div>
-              )}
-
-              <div>
-                <h2 className="profile-name">{displayName}</h2>
-                <p className="profile-sub">
-                  @{username} • {user.email}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                className="secondary edit-profile-inline-btn"
-                onClick={() => setProfileOpen(true)}
-              >
-                <Pencil size={13} />
-                Edit Profile
-              </button>
-            </div>
-
-            <div className="profile-stats-row">
-              <div className="stat-item">
-                <strong>{myLogs.length}</strong>
-                <span>FILMS</span>
-              </div>
-              <div className="stat-item">
-                <strong>{thisYearCount}</strong>
-                <span>THIS YEAR</span>
-              </div>
-              <div className="stat-item">
-                <strong>{followersCount}</strong>
-                <span>FOLLOWERS</span>
-              </div>
-              <div className="stat-item">
-                <strong>{followingCount}</strong>
-                <span>FOLLOWING</span>
-              </div>
-            </div>
-          </motion.section>
-        )}
-
-        {/* Profile Tabs */}
-        {user && (
-          <div className="profile-tabs">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={isActive ? 'tab-btn active' : 'tab-btn'}
-                  onClick={() => setActiveTab(tab.id)}
-                >
-                  <Icon size={15} />
-                  {tab.label}
-                  {isActive && (
-                    <motion.div
-                      className="tab-underline"
-                      layoutId="activeTabUnderline"
-                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Search Bar */}
-        <motion.form
-          onSubmit={searchMovies}
-          className="search-form"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <input
-            type="text"
-            placeholder="Search a movie (e.g. Avengers)..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+        {/* Top Landing Hero — "A place to display your masterpiece." */}
+        {activeTab === 'films' && (
+          <HeroShowcase
+            movies={movies}
+            onScrollDown={() =>
+              moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
+            }
+            onOpenLog={() => {
+              if (!user) promptAuth('signup', 'Sign in to start logging movies.');
+              else moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }}
           />
-          <button type="submit" className="primary-btn">
-            Search
-          </button>
-          {user && isSearchMode && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={fetchPopularMovies}
-            >
-              <Flame size={14} />
-              Trending
-            </button>
-          )}
-        </motion.form>
+        )}
 
-        {/* Main Layout */}
-        <div className="main-layout">
+        {/* Lower content revealed on scroll */}
+        <div className="main-layout" ref={moviesSectionRef}>
           <div className="main-column">
-            {(!user || activeTab === 'films') && (
+            {activeTab === 'films' && (
               <>
                 <div className="section-header">
                   <h2>

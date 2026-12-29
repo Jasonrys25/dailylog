@@ -1,6 +1,6 @@
 :root {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  color-scheme: dark;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  color-scheme: light;
 }
 
 * {
@@ -16,6 +16,7 @@ body,
   max-width: 100%;
   min-height: 100vh;
   text-align: left;
-  background: #0a1d2e;
-  color: #F7FAFC;
+  background: #F7F8FA;
+  color: #0A0A0A;
+  -webkit-font-smoothing: antialiased;
 }

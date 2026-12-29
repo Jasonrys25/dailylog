@@ -1,49 +1,42 @@
 import { motion } from 'framer-motion';
-import { ArrowDown, Plus, Sparkles } from 'lucide-react';
+import { ArrowDown } from 'lucide-react';
 
 export default function HeroShowcase({ movies, onScrollDown, onOpenLog }) {
   const featured = movies.slice(0, 5);
-  const rotations = [-12, -6, 0, 6, 12];
-  const offsets = [24, 10, 0, 10, 24];
+  const rotations = [-14, -7, 0, 7, 14];
+  const offsets = [22, 8, 0, 8, 22];
 
   return (
     <motion.section
       className="hero-showcase"
-      initial={{ opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45 }}
     >
-      <div className="hero-top-row">
-        <span className="hero-badge">
-          <Sparkles size={13} />
-          DailyLog — Movie Diary & Community
-        </span>
+      <div className="hero-mini-tag">
+        <span className="hero-mini-dot" />
+        DailyLog
       </div>
 
       <h2 className="hero-title">
         A place to display your
         <br />
-        <span>cinematic masterpiece.</span>
+        masterpiece.
       </h2>
 
-      <p className="hero-subtitle">
-        Track what you watch, rate and review films, build your watchlist, and follow friends.
-      </p>
-
-      {/* Fanned colorful movie posters like the reference image */}
       <div className="hero-fan-stage">
         {(featured.length > 0
           ? featured
-          : [1, 2, 3, 4, 5].map((n) => ({ id: n, title: `Movie ${n}` }))
+          : [1, 2, 3, 4, 5].map((n) => ({ id: n, title: `Film ${n}` }))
         ).map((movie, idx) => (
           <motion.div
             key={movie.id || idx}
             className="hero-fan-card"
             style={{
               zIndex: 10 - Math.abs(2 - idx),
-              marginLeft: idx === 0 ? 0 : -26,
+              marginLeft: idx === 0 ? 0 : -28,
             }}
-            initial={{ opacity: 0, y: 40, rotate: 0 }}
+            initial={{ opacity: 0, y: 45, rotate: 0 }}
             animate={{
               opacity: 1,
               y: offsets[idx] || 0,
@@ -51,9 +44,9 @@ export default function HeroShowcase({ movies, onScrollDown, onOpenLog }) {
             }}
             transition={{ duration: 0.45, delay: idx * 0.07 }}
             whileHover={{
-              scale: 1.08,
+              scale: 1.1,
               rotate: 0,
-              y: -10,
+              y: -14,
               zIndex: 30,
             }}
           >
@@ -66,14 +59,13 @@ export default function HeroShowcase({ movies, onScrollDown, onOpenLog }) {
         ))}
       </div>
 
-      <div className="hero-cta-row">
-        <button type="button" className="hero-cta-primary" onClick={onOpenLog}>
-          <Plus size={16} />
-          Log a Movie
+      <div className="hero-actions">
+        <button type="button" className="hero-pill-btn" onClick={onOpenLog}>
+          Start logging — it's free
         </button>
-        <button type="button" className="hero-cta-secondary" onClick={onScrollDown}>
-          <ArrowDown size={15} />
-          Explore Trending
+        <button type="button" className="hero-scroll-link" onClick={onScrollDown}>
+          Explore films
+          <ArrowDown size={14} />
         </button>
       </div>
     </motion.section>

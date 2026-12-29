@@ -45,9 +45,9 @@ export default function TopBar({
   return (
     <motion.header
       className="top-bar"
-      initial={{ opacity: 0, y: -18 }}
+      initial={{ opacity: 0, y: -14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
+      transition={{ duration: 0.3 }}
     >
       <div
         className="brand"
@@ -102,12 +102,11 @@ export default function TopBar({
           </div>
         ) : (
           <>
-            {/* Integrated Search right next to + LOG */}
             <form className="top-search-form" onSubmit={onSearch}>
               <Search size={14} className="top-search-icon" />
               <input
                 type="text"
-                placeholder="Search movies..."
+                placeholder="Search films..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="top-search-input"
