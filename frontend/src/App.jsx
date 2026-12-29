@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Star, Bookmark, Users } from 'lucide-react';
 import { supabase } from './supabaseClient';
@@ -14,6 +14,7 @@ import WatchlistSection from './components/WatchlistSection';
 import NewsFeed from './components/NewsFeed';
 import SocialSection from './components/SocialSection';
 import ProfileModal from './components/ProfileModal';
+import NotificationsPanel from './components/NotificationsPanel';
 import './App.css';
 
 const FALLBACK_GENRE_MAP = {
@@ -42,6 +43,7 @@ function App() {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState('signup');
@@ -77,6 +79,7 @@ function App() {
   const [profiles, setProfiles] = useState([]);
   const [follows, setFollows] = useState([]);
   const [messages, setMessages] = useState([]);
+  const [notifications, setNotifications] = useState([]);
 
   const moviesSectionRef = useRef(null);
   const loadMoreRef = useRef(null);
@@ -98,6 +101,17 @@ function App() {
     fetchGenres();
   }, []);
 
+  const fetchNotifications = useCallback(async () => {
+    if (!user) return;
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('recipient_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (!error) setNotifications(data || []);
+  }, [user]);
+
   useEffect(() => {
     if (user) {
       ensureAndFetchProfile(user);
@@ -107,6 +121,7 @@ function App() {
       fetchProfiles();
       fetchFollows();
       fetchMessages();
+      fetchNotifications();
     } else {
       setProfile(null);
       setLogs([]);
@@ -115,8 +130,34 @@ function App() {
       setProfiles([]);
       setFollows([]);
       setMessages([]);
+      setNotifications([]);
     }
-  }, [user]);
+  }, [user, fetchNotifications]);
+
+  // Realtime notifications
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel('notifications-realtime')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `recipient_id=eq.${user.id}`,
+        },
+        () => {
+          fetchNotifications();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, fetchNotifications]);
 
   useEffect(() => {
     const el = loadMoreRef.current;
@@ -528,7 +569,25 @@ function App() {
         follower_id: user.id,
         following_id: targetUserId,
       });
-      if (error) alert(error.message);
+      if (error) {
+        alert(error.message);
+      } else if (targetUserId !== user.id) {
+        const displayName =
+          profile?.display_name ||
+          profile?.username ||
+          user?.user_metadata?.display_name ||
+          user?.email?.split('@')[0] ||
+          'Someone';
+
+        await supabase.from('notifications').insert({
+          recipient_id: targetUserId,
+          actor_id: user.id,
+          actor_name: displayName,
+          actor_avatar: profile?.avatar_url || null,
+          type: 'follow',
+          message: `${displayName} started following you`,
+        });
+      }
     }
     fetchFollows();
   }
@@ -619,6 +678,21 @@ function App() {
     else fetchWatchlist();
   }
 
+  async function markAllNotificationsRead() {
+    if (!user) return;
+    const { error } = await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('recipient_id', user.id)
+      .eq('is_read', false);
+    if (!error) fetchNotifications();
+  }
+
+  function handleOpenNotifications() {
+    setNotificationsOpen(true);
+    markAllNotificationsRead();
+  }
+
   function handleWatchlistClick() {
     if (!user) return promptAuth('login', 'Sign in to view your Watchlist.');
     setActiveTab('watchlist');
@@ -639,6 +713,10 @@ function App() {
     ? messages.filter(
         (m) => m.receiver_id === user.id && m.sender_id !== user.id
       ).length
+    : 0;
+
+  const unreadNotifications = user
+    ? notifications.filter((n) => !n.is_read).length
     : 0;
 
   const genreMap = {};
@@ -676,6 +754,7 @@ function App() {
           profile={profile}
           activeTab={activeTab}
           unreadCount={unreadCount}
+          unreadNotifications={unreadNotifications}
           query={query}
           setQuery={setQuery}
           onSearch={searchMovies}
@@ -683,6 +762,7 @@ function App() {
           onOpenProfile={() => setProfileOpen(true)}
           onOpenAuth={(mode) => promptAuth(mode, '')}
           onOpenWatchlist={handleWatchlistClick}
+          onOpenNotifications={handleOpenNotifications}
           onOpenLog={() => {
             setActiveTab('films');
             moviesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -868,6 +948,16 @@ function App() {
           onClose={() => setProfileOpen(false)}
         />
       )}
+
+      <AnimatePresence>
+        {notificationsOpen && user && (
+          <NotificationsPanel
+            notifications={notifications}
+            onClose={() => setNotificationsOpen(false)}
+            onMarkAllRead={markAllNotificationsRead}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

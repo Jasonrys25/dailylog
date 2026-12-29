@@ -9,6 +9,7 @@ import {
   Users,
   MessageCircle,
   Search,
+  Bell,
 } from 'lucide-react';
 
 export default function TopBar({
@@ -16,6 +17,7 @@ export default function TopBar({
   profile,
   activeTab,
   unreadCount,
+  unreadNotifications = 0,
   query,
   setQuery,
   onSearch,
@@ -23,6 +25,7 @@ export default function TopBar({
   onOpenProfile,
   onOpenAuth,
   onOpenWatchlist,
+  onOpenNotifications,
   onOpenLog,
   onSelectTab,
 }) {
@@ -113,6 +116,20 @@ export default function TopBar({
                 className="top-search-input"
               />
             </form>
+
+            <button
+              type="button"
+              className="notification-bell-btn"
+              onClick={onOpenNotifications}
+              title="Notifications"
+            >
+              <Bell size={16} />
+              {unreadNotifications > 0 && (
+                <span className="notification-bell-badge">
+                  {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                </span>
+              )}
+            </button>
 
             <button type="button" className="log-btn" onClick={onOpenLog}>
               <Plus size={15} />

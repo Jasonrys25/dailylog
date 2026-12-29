@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Send,
@@ -9,6 +9,7 @@ import {
   Trash2,
   Check,
   X,
+  RefreshCw,
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 
@@ -34,6 +35,8 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
   const [content, setContent] = useState('');
   const [selectedMovieId, setSelectedMovieId] = useState('');
   const [posting, setPosting] = useState(false);
+  const [loadingPosts, setLoadingPosts] = useState(true);
+  const [feedError, setFeedError] = useState('');
 
   const [reactions, setReactions] = useState([]);
   const [replies, setReplies] = useState([]);
@@ -54,35 +57,71 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
 
   const myAvatar = profile?.avatar_url || null;
 
-  useEffect(() => {
-    fetchPosts();
-    fetchReactions();
-    fetchReplies();
-  }, []);
-
-  async function fetchPosts() {
+  const fetchPosts = useCallback(async () => {
+    setLoadingPosts(true);
+    setFeedError('');
     const { data, error } = await supabase
       .from('posts')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(40);
-    if (!error) setPosts(data || []);
-  }
+      .limit(50);
 
-  async function fetchReactions() {
-    const { data, error } = await supabase
-      .from('post_reactions')
-      .select('*');
+    if (error) {
+      console.error('fetchPosts error:', error);
+      setFeedError(error.message || 'Failed to load feed');
+      setPosts([]);
+    } else {
+      setPosts(data || []);
+    }
+    setLoadingPosts(false);
+  }, []);
+
+  const fetchReactions = useCallback(async () => {
+    const { data, error } = await supabase.from('post_reactions').select('*');
     if (!error) setReactions(data || []);
-  }
+  }, []);
 
-  async function fetchReplies() {
+  const fetchReplies = useCallback(async () => {
     const { data, error } = await supabase
       .from('post_replies')
       .select('*')
       .order('created_at', { ascending: true });
     if (!error) setReplies(data || []);
-  }
+  }, []);
+
+  useEffect(() => {
+    fetchPosts();
+    fetchReactions();
+    fetchReplies();
+  }, [fetchPosts, fetchReactions, fetchReplies]);
+
+  // Realtime sync for mobile & web
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel('feed-realtime-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'posts' },
+        () => fetchPosts()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'post_reactions' },
+        () => fetchReactions()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'post_replies' },
+        () => fetchReplies()
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, fetchPosts, fetchReactions, fetchReplies]);
 
   async function createPost(e) {
     e.preventDefault();
@@ -153,7 +192,8 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
     else fetchPosts();
   }
 
-  async function toggleReaction(postId) {
+  async function toggleReaction(post) {
+    const postId = post.id;
     const existing = reactions.find(
       (r) => r.post_id === postId && r.user_id === user.id
     );
@@ -169,7 +209,19 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
         post_id: postId,
         user_id: user.id,
       });
-      if (error) alert(error.message);
+      if (error) {
+        alert(error.message);
+      } else if (post.user_id !== user.id) {
+        await supabase.from('notifications').insert({
+          recipient_id: post.user_id,
+          actor_id: user.id,
+          actor_name: myDisplayName,
+          actor_avatar: myAvatar,
+          type: 'post_like',
+          post_id: post.id,
+          message: `${myDisplayName} liked your post`,
+        });
+      }
     }
     fetchReactions();
   }
@@ -179,17 +231,35 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
     const text = (replyTextMap[postId] || '').trim();
     if (!text) return;
 
-    const { error } = await supabase.from('post_replies').insert({
-      post_id: postId,
-      user_id: user.id,
-      user_name: myDisplayName,
-      user_avatar: myAvatar,
-      content: text,
-    });
+    const targetPost = posts.find((p) => p.id === postId);
+
+    const { data: insertedReply, error } = await supabase
+      .from('post_replies')
+      .insert({
+        post_id: postId,
+        user_id: user.id,
+        user_name: myDisplayName,
+        user_avatar: myAvatar,
+        content: text,
+      })
+      .select()
+      .single();
 
     if (error) {
       alert(error.message);
     } else {
+      if (targetPost && targetPost.user_id !== user.id) {
+        await supabase.from('notifications').insert({
+          recipient_id: targetPost.user_id,
+          actor_id: user.id,
+          actor_name: myDisplayName,
+          actor_avatar: myAvatar,
+          type: 'post_reply',
+          post_id: postId,
+          reply_id: insertedReply?.id || null,
+          message: `${myDisplayName} replied to your post: "${text.slice(0, 70)}"`,
+        });
+      }
       setReplyTextMap((prev) => ({ ...prev, [postId]: '' }));
       fetchReplies();
     }
@@ -212,7 +282,6 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
 
   return (
     <section className="panel-section feed-section">
-      {/* Community Showcase with Domino Posters */}
       <div className="feed-showcase-banner">
         <div className="feed-showcase-copy">
           <span className="feed-eyebrow">FILM COMMUNITY &amp; DIARIES</span>
@@ -276,7 +345,6 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
         <span className="count-badge">{posts.length} posts</span>
       </div>
 
-      {/* Composer */}
       <form className="feed-box" onSubmit={createPost}>
         <div className="composer-top">
           {myAvatar ? (
@@ -316,7 +384,23 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
         </div>
       </form>
 
-      {posts.length === 0 ? (
+      {loadingPosts && posts.length === 0 ? (
+        <p className="empty-text">Loading posts...</p>
+      ) : feedError ? (
+        <div className="mutual-empty-box">
+          <h3>Could not load feed</h3>
+          <p className="empty-text">{feedError}</p>
+          <button
+            type="button"
+            className="primary-btn"
+            style={{ marginTop: 10 }}
+            onClick={fetchPosts}
+          >
+            <RefreshCw size={14} />
+            Retry
+          </button>
+        </div>
+      ) : posts.length === 0 ? (
         <p className="empty-text">No posts yet. Be the first to share.</p>
       ) : (
         <div className="rich-feed-list">
@@ -430,14 +514,13 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
                   </div>
                 )}
 
-                {/* Reactions & Replies Bar */}
                 <div className="post-footer-bar">
                   <button
                     type="button"
                     className={
                       reactedByMe ? 'post-react-btn active' : 'post-react-btn'
                     }
-                    onClick={() => toggleReaction(post.id)}
+                    onClick={() => toggleReaction(post)}
                   >
                     <Heart size={14} />
                     {postReactions.length > 0 ? postReactions.length : 'Like'}
@@ -461,7 +544,6 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
                   </button>
                 </div>
 
-                {/* Replies Thread */}
                 <AnimatePresence>
                   {showReplies && (
                     <motion.div
