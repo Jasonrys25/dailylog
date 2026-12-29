@@ -1531,23 +1531,26 @@ textarea:focus {
   max-width: 420px;
 }
 
+/* Domino Cascade Collage in Feed Showcase */
 .feed-floating-collage {
   position: relative;
-  height: 185px;
+  height: 235px;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
 }
 
 .collage-card {
   position: absolute;
-  width: 108px;
-  height: 140px;
+  width: 112px;
+  height: 158px;
   border-radius: 14px;
-  overflow: visible;
-  box-shadow: 0 14px 28px rgba(10, 10, 10, 0.18);
+  box-shadow: 0 14px 30px rgba(10, 10, 10, 0.22);
   border: 2px solid #FFFFFF;
   cursor: pointer;
+  background: #0A0A0A;
 }
 
 .collage-card img {
@@ -1571,7 +1574,7 @@ textarea:focus {
   left: 50%;
   transform: translateX(-50%);
   background: #0A0A0A;
-  color: #FFFFFF;
+  color: #DBFF00;
   font-size: 10px;
   font-weight: 800;
   padding: 3px 8px;
@@ -1580,24 +1583,6 @@ textarea:focus {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
   z-index: 2;
 }
-
-.collage-card-1 {
-  transform: rotate(-8deg) translate(-82px, 6px);
-  z-index: 1;
-}
-.collage-card-2 {
-  transform: rotate(3deg) translate(-26px, -10px);
-  z-index: 2;
-}
-.collage-card-3 {
-  transform: rotate(9deg) translate(42px, 8px);
-  z-index: 3;
-}
-.collage-card-4 {
-  transform: rotate(-4deg) translate(92px, -6px);
-  z-index: 1;
-}
-
 /* Rich Composer */
 .feed-composer-rich {
   border-top: 4px solid #8B1E1E;

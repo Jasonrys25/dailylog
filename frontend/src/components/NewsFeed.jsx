@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Send, Film, Sparkles, MessageSquare } from 'lucide-react';
+import { Send, Film } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 
 export default function NewsFeed({ user, profile, profiles = [], movies = [] }) {
@@ -57,16 +57,19 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
     }
   }
 
-  // Showcase people like the reference image (@howard, @robin floating pills)
   const showcasePeople = profiles.slice(0, 4);
   const showcaseMovies = movies.slice(0, 4);
 
+  const dominoRotations = [-11, 8, -6, 10];
+  const dominoX = [-66, -18, 30, 78];
+  const dominoY = [-42, -12, 14, 36];
+
   return (
     <section className="panel-section feed-section">
-      {/* Reference-inspired Community Showcase Hero */}
+      {/* Film Community Showcase with Domino Cascade */}
       <div className="feed-showcase-banner">
         <div className="feed-showcase-copy">
-          <span className="feed-eyebrow">E-COMMERCE & COMMUNITY</span>
+          <span className="feed-eyebrow">FILM COMMUNITY &amp; DIARIES</span>
           <h2>
             Showcase, share, &amp; discover films
             <br />
@@ -81,7 +84,7 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
         <div className="feed-floating-collage">
           {(showcaseMovies.length > 0
             ? showcaseMovies
-            : [1, 2, 3].map((i) => ({ id: i, title: `Film ${i}` }))
+            : [1, 2, 3, 4].map((i) => ({ id: i, title: `Film ${i}` }))
           ).map((m, idx) => {
             const person = showcasePeople[idx];
             const tag = person
@@ -91,11 +94,32 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
             return (
               <motion.div
                 key={m.id || idx}
-                className={`collage-card collage-card-${idx + 1}`}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.08 }}
-                whileHover={{ y: -6, scale: 1.04 }}
+                className="collage-card"
+                style={{ zIndex: idx + 1 }}
+                initial={{
+                  opacity: 0,
+                  x: dominoX[idx % 4],
+                  y: dominoY[idx % 4] - 24,
+                  rotate: dominoRotations[idx % 4] - 14,
+                }}
+                animate={{
+                  opacity: 1,
+                  x: dominoX[idx % 4],
+                  y: dominoY[idx % 4],
+                  rotate: dominoRotations[idx % 4],
+                }}
+                transition={{
+                  delay: idx * 0.08,
+                  type: 'spring',
+                  stiffness: 190,
+                  damping: 18,
+                }}
+                whileHover={{
+                  scale: 1.09,
+                  rotate: 0,
+                  y: dominoY[idx % 4] - 16,
+                  zIndex: 25,
+                }}
               >
                 <span className="floating-handle">{tag}</span>
                 {m.poster ? (
@@ -118,11 +142,7 @@ export default function NewsFeed({ user, profile, profiles = [], movies = [] }) 
       <form className="feed-box feed-composer-rich" onSubmit={createPost}>
         <div className="composer-top">
           {profile?.avatar_url ? (
-            <img
-              src={profile.avatar_url}
-              alt="Me"
-              className="review-avatar"
-            />
+            <img src={profile.avatar_url} alt="Me" className="review-avatar" />
           ) : (
             <div className="review-avatar-fallback">
               {(profile?.display_name || user?.email || 'U')?.[0]?.toUpperCase()}
