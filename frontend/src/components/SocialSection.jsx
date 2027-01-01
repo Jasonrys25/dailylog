@@ -6,14 +6,16 @@ import {
   Send,
   MessageCircle,
   Lock,
+  Users,
+  Search,
 } from 'lucide-react';
 
 export default function SocialSection({
-  mode,
+  mode, // 'people' | 'messages'
   currentUser,
-  profiles,
-  follows,
-  messages,
+  profiles = [],
+  follows = [],
+  messages = [],
   activeChatId,
   onSelectChat,
   onToggleFollow,
@@ -42,6 +44,7 @@ export default function SocialSection({
   const getFollowingCount = (userId) =>
     follows.filter((f) => f.follower_id === userId).length;
 
+  // ================= PEOPLE TAB =================
   if (mode === 'people') {
     const filtered = profiles.filter((p) => {
       if (p.id === currentUser.id) return false;
@@ -53,9 +56,9 @@ export default function SocialSection({
     });
 
     return (
-      <section className="panel-section">
+      <section className="full-page-panel">
         <div className="section-header">
-          <h2>People & Network</h2>
+          <h2>People &amp; Network</h2>
           <span className="count-badge">{filtered.length} members</span>
         </div>
 
@@ -69,7 +72,13 @@ export default function SocialSection({
         </div>
 
         {filtered.length === 0 ? (
-          <p className="empty-text">No other members found yet.</p>
+          <div className="empty-state-box">
+            <Users size={24} />
+            <h3>No other members found</h3>
+            <p className="empty-text">
+              Try searching a different name or invite friends to join DailyLog.
+            </p>
+          </div>
         ) : (
           <div className="people-grid">
             {filtered.map((person) => {
@@ -80,14 +89,14 @@ export default function SocialSection({
                 <motion.div
                   key={person.id}
                   className="person-card"
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                 >
                   <div className="person-top">
                     {person.avatar_url ? (
                       <img
                         src={person.avatar_url}
-                        alt={person.display_name}
+                        alt={person.display_name || person.username}
                         className="person-avatar"
                       />
                     ) : (
@@ -102,7 +111,7 @@ export default function SocialSection({
                         {person.display_name || person.username || 'Member'}
                       </strong>
                       <p className="person-username">
-                        @{person.username || 'user'}{' '}
+                        @{person.username || 'user'}
                         {mutual && <span className="mutual-badge">Mutual</span>}
                       </p>
                     </div>
@@ -120,7 +129,11 @@ export default function SocialSection({
                       className={following ? 'secondary' : 'primary-btn'}
                       onClick={() => onToggleFollow(person.id)}
                     >
-                      {following ? <UserCheck size={14} /> : <UserPlus size={14} />}
+                      {following ? (
+                        <UserCheck size={14} />
+                      ) : (
+                        <UserPlus size={14} />
+                      )}
                       {following ? 'Following' : 'Follow'}
                     </button>
 
@@ -137,7 +150,11 @@ export default function SocialSection({
                         if (mutual) onSelectChat(person.id);
                       }}
                     >
-                      {mutual ? <MessageCircle size={14} /> : <Lock size={14} />}
+                      {mutual ? (
+                        <MessageCircle size={14} />
+                      ) : (
+                        <Lock size={14} />
+                      )}
                       {mutual ? 'Message' : 'Mutual only'}
                     </button>
                   </div>
@@ -150,7 +167,7 @@ export default function SocialSection({
     );
   }
 
-  // Messages View — MUTUALS ONLY
+  // ================= MESSAGES TAB (MUTUALS ONLY) =================
   const mutualPartners = profiles.filter(
     (p) => p.id !== currentUser.id && isMutual(p.id)
   );
@@ -175,19 +192,20 @@ export default function SocialSection({
   }
 
   return (
-    <section className="panel-section">
+    <section className="full-page-panel">
       <div className="section-header">
         <h2>Direct Messages (Mutuals Only)</h2>
         <span className="count-badge">{mutualPartners.length} mutuals</span>
       </div>
 
       {mutualPartners.length === 0 ? (
-        <div className="mutual-empty-box">
-          <Lock size={20} />
+        <div className="empty-state-box">
+          <Lock size={24} />
           <h3>Messages unlock when you mutually follow each other</h3>
           <p className="empty-text">
-            Go to the <strong>People</strong> tab and follow someone back who follows you.
-            You can still post and interact with everyone in the <strong>Feed</strong>.
+            Go to the <strong>People</strong> tab and follow someone back who
+            follows you. You can still post and interact with everyone in the{' '}
+            <strong>Feed</strong>.
           </p>
         </div>
       ) : (
@@ -203,7 +221,11 @@ export default function SocialSection({
                   onClick={() => onSelectChat(p.id)}
                 >
                   {p.avatar_url ? (
-                    <img src={p.avatar_url} alt={p.display_name} className="chat-avatar" />
+                    <img
+                      src={p.avatar_url}
+                      alt={p.display_name || p.username}
+                      className="chat-avatar"
+                    />
                   ) : (
                     <div className="chat-avatar-fallback">
                       {(p.display_name || p.username || 'U')?.[0]?.toUpperCase()}
@@ -225,22 +247,28 @@ export default function SocialSection({
                   <strong>
                     {activePartner.display_name || activePartner.username}
                   </strong>
-                  <span>@{activePartner.username} • Mutual</span>
+                  <span>@{activePartner.username || 'user'} • Mutual</span>
                 </div>
 
                 <div className="chat-messages">
                   {conversation.length === 0 ? (
-                    <p className="empty-text">Start a conversation with this mutual.</p>
+                    <p className="empty-text">
+                      Start a conversation with this mutual follower.
+                    </p>
                   ) : (
                     conversation.map((msg) => {
                       const mine = msg.sender_id === currentUser.id;
                       return (
                         <div
                           key={msg.id}
-                          className={mine ? 'chat-bubble mine' : 'chat-bubble theirs'}
+                          className={
+                            mine ? 'chat-bubble mine' : 'chat-bubble theirs'
+                          }
                         >
                           <p>{msg.content}</p>
-                          <span>{new Date(msg.created_at).toLocaleTimeString()}</span>
+                          <span>
+                            {new Date(msg.created_at).toLocaleTimeString()}
+                          </span>
                         </div>
                       );
                     })

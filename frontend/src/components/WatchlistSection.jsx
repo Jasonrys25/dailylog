@@ -3,18 +3,18 @@ import { Trash2, Bookmark } from 'lucide-react';
 
 export default function WatchlistSection({ watchlist, onDeleteWatchlist }) {
   return (
-    <section className="panel-section full-page-panel">
+    <section className="full-page-panel">
       <div className="section-header">
         <h2>My Watchlist</h2>
         <span className="count-badge">{watchlist.length} saved</span>
       </div>
 
       {watchlist.length === 0 ? (
-        <div className="mutual-empty-box">
-          <Bookmark size={22} />
+        <div className="empty-state-box">
+          <Bookmark size={24} />
           <h3>Your watchlist is empty</h3>
           <p className="empty-text">
-            Browse Films and click <strong>Watchlist</strong> on any movie poster to save it here.
+            Browse Films and click Watchlist on any movie poster to save it here.
           </p>
         </div>
       ) : (
@@ -23,9 +23,8 @@ export default function WatchlistSection({ watchlist, onDeleteWatchlist }) {
             <motion.div
               key={item.id}
               className="watchlist-full-card"
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              whileHover={{ y: -4 }}
             >
               <div className="watchlist-poster-wrap">
                 {item.poster_path ? (
